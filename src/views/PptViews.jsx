@@ -1,0 +1,478 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Music, Eye, EyeOff, Maximize2, Minimize2, ChevronLeft, ChevronRight, Plus, Pencil, Download, Layers, Trash2, Presentation, BookOpen, Copy, Timer as TimerIcon, CheckCircle2, Circle
+} from 'lucide-react';
+import { useApp } from '../context.js';
+import { Glass, Inset, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, useDraft } from '../components/ui.jsx';
+import { PPT_THEMES } from '../data/defaults.js';
+import { BERITA_DATA } from '../data/berita.js';
+import { buildStandalonePptHtml } from '../lib/pptExport.js';
+import { cx, downloadFile, copyToClipboard } from '../lib/utils.js';
+
+// ---------------- Editor slide kidung ----------------
+function toRaw(hymn) {
+  return hymn.slides.map((s) => `[${s.label}${s.highlight ? ' *' : ''}]\n${s.text}`).join('\n\n');
+}
+
+function parseRaw(raw) {
+  return raw
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .map((block, idx) => {
+      const lines = block.split('\n');
+      const m = lines[0].match(/^\[(.+)\]$/);
+      if (m) {
+        const label = m[1].trim();
+        const highlight = label.endsWith('*');
+        return { label: highlight ? label.slice(0, -1).trim() : label, highlight, text: lines.slice(1).join('\n').trim() || '(Kosong)' };
+      }
+      return { label: `Slide ${idx + 1}`, highlight: false, text: block };
+    });
+}
+
+function HymnEditor({ open, onClose, hymn, onSave }) {
+  const initial = useMemo(
+    () =>
+      hymn
+        ? { id: hymn.id, code: hymn.code, title: hymn.title, keySig: hymn.keySig, category: hymn.category, note: hymn.note, raw: toRaw(hymn) }
+        : { id: '', code: 'BARU', title: '', keySig: 'C 4/4', category: 'Tambahan', note: '', raw: '[Bait 1]\nTulis lirik bait pertama di sini...\n\n[Koor *]\nTulis lirik koor di sini...' },
+    [hymn]
+  );
+  const [draft, setDraft] = useDraft(initial, open);
+  if (!open || !draft) return null;
+  const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="lg"
+      title={draft.id ? 'Edit Slide PPT Kidung' : 'Tambah Deck PPT Kidung'}
+      icon={Presentation}
+      gradient="from-indigo-500 to-violet-600"
+      footer={
+        <>
+          <Btn variant="ghost" onClick={onClose}>
+            Batal
+          </Btn>
+          <Btn
+            onClick={() => {
+              if (!draft.title.trim()) return;
+              const slides = parseRaw(draft.raw);
+              onSave({
+                id: draft.id || `custom-${Date.now().toString(36)}`,
+                code: draft.code.trim() || 'KIDUNG',
+                title: draft.title.trim(),
+                keySig: draft.keySig.trim() || '-',
+                category: draft.category,
+                note: draft.note.trim(),
+                slides: slides.length ? slides : [{ label: 'Bait 1', highlight: false, text: '(Belum ada lirik)' }]
+              });
+            }}
+          >
+            Simpan Slide
+          </Btn>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Kode (mis. S. 603)">
+          <TextInput value={draft.code} onChange={(e) => set('code', e.target.value)} />
+        </Field>
+        <Field label="Judul Kidung">
+          <TextInput value={draft.title} onChange={(e) => set('title', e.target.value)} />
+        </Field>
+        <Field label="Nada / Birama">
+          <TextInput value={draft.keySig} onChange={(e) => set('keySig', e.target.value)} />
+        </Field>
+        <Field label="Kategori">
+          <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
+            {['Wajib FTTI', 'Banner Song', 'Berita 1', 'Berita 2', 'Berita 3', 'Berita 4', 'Berita 5', 'Tambahan'].map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Catatan (tampil di slide judul)" className="sm:col-span-2">
+          <TextInput value={draft.note} onChange={(e) => set('note', e.target.value)} />
+        </Field>
+        <Field label="Isi Slide" hint="Pisahkan setiap slide dengan 1 baris kosong. Tulis [Bait 1 *] untuk menandai bait Wajib/Koor." className="sm:col-span-2">
+          <TextArea rows={14} className="font-mono text-sm" value={draft.raw} onChange={(e) => set('raw', e.target.value)} />
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------- Presenter PPT ----------------
+export function PptView() {
+  const { shared, store, hymnSel, setHymnSel, toast } = useApp();
+  const hymns = shared.hymnsPpt;
+  const activeHymn = hymns.find((h) => h.id === hymnSel.id) || hymns[0];
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [theme, setTheme] = useState('navy');
+  const [fontScale, setFontScale] = useState(2);
+  const [memorize, setMemorize] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [editor, setEditor] = useState({ open: false, hymn: null });
+  const touchX = useRef(null);
+  const fullscreen = hymnSel.fullscreen;
+  const canEdit = store.canEdit('hymnsPpt');
+
+  useEffect(() => {
+    setSlideIndex(0);
+    setRevealed(false);
+  }, [activeHymn?.id]);
+
+  const total = (activeHymn?.slides.length || 0) + 1;
+  const next = useCallback(() => {
+    setRevealed(false);
+    setSlideIndex((i) => Math.min(total - 1, i + 1));
+  }, [total]);
+  const prev = useCallback(() => {
+    setRevealed(false);
+    setSlideIndex((i) => Math.max(0, i - 1));
+  }, []);
+  const setFullscreen = (v) => setHymnSel((s) => ({ ...s, fullscreen: v }));
+
+  useEffect(() => {
+    if (!fullscreen) return undefined;
+    const onKey = (e) => {
+      if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) {
+        e.preventDefault();
+        next();
+      } else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
+        e.preventDefault();
+        prev();
+      } else if (e.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullscreen, next, prev]);
+
+  if (!activeHymn) return null;
+  const t = PPT_THEMES[theme];
+  const slide = slideIndex === 0 ? null : activeHymn.slides[slideIndex - 1];
+  const fontCls = { 1: 'text-xl sm:text-2xl', 2: 'text-2xl sm:text-4xl', 3: 'text-3xl sm:text-5xl' }[fontScale];
+  const masked = (txt) => (!memorize || revealed ? txt : txt.split('\n').map((line) => line.split(' ').map((w, i) => (i % 2 ? '_____' : w)).join(' ')).join('\n'));
+
+  const filtered = hymns.filter((h) => {
+    if (filter === 'ftti') return h.category === 'Wajib FTTI' || h.category === 'Banner Song';
+    if (filter === 'sesi') return h.category.startsWith('Berita');
+    return true;
+  });
+
+  const saveHymn = (h) => {
+    const exists = hymns.some((x) => x.id === h.id);
+    store.commit('hymnsPpt', exists ? hymns.map((x) => (x.id === h.id ? h : x)) : [h, ...hymns], `Memperbarui deck PPT: ${h.code} — ${h.title}`);
+    setHymnSel({ id: h.id, fullscreen: false });
+    setEditor({ open: false, hymn: null });
+    toast(`Slide "${h.title}" tersimpan & tersinkron.`);
+  };
+
+  const deleteHymn = () => {
+    if (!window.confirm(`Hapus deck "${activeHymn.title}"?`)) return;
+    store.commit('hymnsPpt', hymns.filter((x) => x.id !== activeHymn.id), `Menghapus deck PPT: ${activeHymn.title}`);
+    setHymnSel({ id: hymns.find((x) => x.id !== activeHymn.id)?.id, fullscreen: false });
+  };
+
+  const download = (onlyCurrent) => {
+    const list = onlyCurrent ? [activeHymn] : hymns;
+    const name = onlyCurrent ? `PPT-${activeHymn.code.replace(/[^\w-]+/g, '')}-${activeHymn.title.slice(0, 24).replace(/[^\w-]+/g, '_')}.html` : 'PPT-Semua-Kidung.html';
+    downloadFile(name, buildStandalonePptHtml(list, `${shared.event.appName} — ${shared.event.title}`), 'text/html;charset=utf-8');
+    toast('File PPT offline (.html) siap dibuka di laptop proyektor!');
+  };
+
+  const stage = (fs) => (
+    <div
+      onTouchStart={(e) => {
+        touchX.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={(e) => {
+        if (touchX.current === null) return;
+        const d = touchX.current - e.changedTouches[0].clientX;
+        if (d > 45) next();
+        else if (d < -45) prev();
+        touchX.current = null;
+      }}
+      className={cx(
+        'relative flex select-none flex-col justify-between overflow-hidden',
+        t.bg,
+        fs ? 'fixed inset-0 z-[80] h-[100dvh] w-screen p-6 sm:p-12' : 'min-h-[380px] rounded-[2rem] p-6 shadow-2xl sm:min-h-[460px] sm:p-10'
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-extrabold', t.badge)}>
+          <Music className="h-4 w-4" /> {activeHymn.code} • {activeHymn.keySig} {slide ? `• ${slide.label}` : '• JUDUL'}
+        </span>
+        <div className="flex items-center gap-2">
+          {slide?.highlight && <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-black uppercase text-slate-950">★ Wajib / Koor</span>}
+          <button
+            onClick={() => {
+              setMemorize((v) => !v);
+              setRevealed(false);
+            }}
+            className={cx('inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold backdrop-blur', memorize ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white hover:bg-white/25')}
+          >
+            {memorize ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            <span className="hidden sm:inline">{memorize ? 'Latihan Aktif' : 'Latih Hafal'}</span>
+          </button>
+          <button onClick={() => setFullscreen(!fs)} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label={fs ? 'Keluar layar penuh' : 'Layar penuh'}>
+            {fs ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
+      <div onClick={() => memorize && setRevealed((r) => !r)} className="my-auto flex flex-col items-center justify-center py-6 text-center">
+        {slideIndex === 0 ? (
+          <div className="max-w-4xl space-y-3">
+            <div className={cx('text-sm font-extrabold uppercase tracking-[0.2em]', t.sub)}>
+              {shared.event.appName} • {shared.event.title}
+            </div>
+            <h2 className={cx('text-4xl font-black tracking-tight sm:text-6xl', t.text)}>
+              {activeHymn.code} — {activeHymn.title}
+            </h2>
+            <p className={cx('text-base opacity-85 sm:text-xl', t.text)}>{activeHymn.note}</p>
+            <div className={cx('pt-2 text-sm opacity-70', t.text)}>Geser layar atau tekan → untuk masuk ke bait pertama</div>
+          </div>
+        ) : (
+          <div className="max-w-5xl space-y-3">
+            <pre className={cx('whitespace-pre-wrap font-sans font-bold leading-relaxed tracking-tight', fontCls, t.text)}>{masked(slide.text)}</pre>
+            {memorize && <div className={cx('text-sm font-semibold', t.sub)}>{revealed ? 'Ketuk lagi untuk menyamarkan' : 'Ketuk lirik untuk mengintip'}</div>}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className={cx('text-sm font-bold opacity-80', t.text)}>
+          Slide {slideIndex + 1} / {total}
+        </div>
+        <div className="flex gap-2">
+          <button onClick={prev} disabled={slideIndex === 0} className="inline-flex min-h-11 items-center gap-1 rounded-2xl bg-white/15 px-4 text-sm font-bold text-white backdrop-blur hover:bg-white/25 disabled:opacity-35">
+            <ChevronLeft className="h-5 w-5" /> Prev
+          </button>
+          <button onClick={next} disabled={slideIndex === total - 1} className="inline-flex min-h-11 items-center gap-1 rounded-2xl bg-amber-400 px-5 text-sm font-black text-slate-950 shadow hover:bg-amber-300 disabled:opacity-35">
+            Next <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-12">
+      {fullscreen && stage(true)}
+      <Glass className="p-4 sm:p-5 lg:col-span-4 2xl:col-span-3">
+        <CardHeader
+          title="Daftar Deck Kidung"
+          subtitle={`${hymns.length} deck`}
+          right={
+            canEdit && (
+              <Btn size="sm" icon={Plus} onClick={() => setEditor({ open: true, hymn: null })}>
+                Baru
+              </Btn>
+            )
+          }
+        />
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {[
+            ['all', 'Semua'],
+            ['ftti', 'FTTI'],
+            ['sesi', 'Sesi 1–5']
+          ].map(([id, lbl]) => (
+            <button
+              key={id}
+              onClick={() => setFilter(id)}
+              className={cx('min-h-10 rounded-xl text-sm font-bold', filter === id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300')}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 max-h-[60vh] space-y-1.5 overflow-y-auto pr-1">
+          {filtered.map((h) => {
+            const sel = h.id === activeHymn.id;
+            return (
+              <button
+                key={h.id}
+                onClick={() => setHymnSel({ id: h.id, fullscreen: false })}
+                className={cx(
+                  'w-full rounded-2xl border p-3 text-left transition',
+                  sel ? 'border-transparent bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-lg' : 'border-slate-200/70 bg-white/50 hover:border-indigo-300 dark:border-white/10 dark:bg-white/5'
+                )}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className={cx('text-xs font-black uppercase', sel ? 'text-amber-200' : 'text-indigo-600 dark:text-indigo-300')}>
+                    {h.code} • {h.keySig}
+                  </span>
+                  <span className={cx('text-xs', sel ? 'text-indigo-100' : 'text-slate-400')}>{h.slides.length + 1} slide</span>
+                </div>
+                <div className={cx('mt-0.5 text-[15px] font-extrabold', sel ? 'text-white' : 'text-slate-900 dark:text-white')}>{h.title}</div>
+              </button>
+            );
+          })}
+        </div>
+      </Glass>
+
+      <div className="space-y-4 lg:col-span-8 2xl:col-span-9">
+        <Glass className="flex flex-wrap items-center justify-between gap-2 p-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {Object.entries(PPT_THEMES).map(([k, th]) => (
+              <button key={k} onClick={() => setTheme(k)} className={cx('min-h-9 rounded-xl px-3 text-sm font-bold', theme === k ? 'bg-indigo-600 text-white' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300')}>
+                {th.name}
+              </button>
+            ))}
+            {[1, 2, 3].map((sz) => (
+              <button key={sz} onClick={() => setFontScale(sz)} className={cx('min-h-9 min-w-10 rounded-xl text-sm font-bold', fontScale === sz ? 'bg-amber-400 text-slate-950' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300')}>
+                {sz === 1 ? 'A-' : sz === 2 ? 'A' : 'A+'}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {canEdit && (
+              <>
+                <Btn size="sm" variant="ghost" icon={Pencil} onClick={() => setEditor({ open: true, hymn: activeHymn })}>
+                  Edit
+                </Btn>
+                <Btn size="sm" variant="ghost" icon={Trash2} onClick={deleteHymn}>
+                  Hapus
+                </Btn>
+              </>
+            )}
+            <Btn size="sm" variant="success" icon={Download} onClick={() => download(true)}>
+              Unduh Ini
+            </Btn>
+            <Btn size="sm" icon={Layers} onClick={() => download(false)}>
+              Semua PPT
+            </Btn>
+          </div>
+        </Glass>
+        {!fullscreen && stage(false)}
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {[{ label: 'Judul', highlight: false }, ...activeHymn.slides].map((s, idx) => (
+            <button
+              key={idx}
+              onClick={() => {
+                setSlideIndex(idx);
+                setRevealed(false);
+              }}
+              className={cx(
+                'min-h-14 shrink-0 rounded-2xl border px-4 py-2 text-left text-sm font-bold transition',
+                slideIndex === idx ? 'border-transparent bg-gradient-to-r from-indigo-500 to-violet-600 text-white' : 'border-slate-200/70 bg-white/60 text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'
+              )}
+            >
+              <div className="text-xs opacity-75">
+                Slide {idx + 1} {s.highlight ? '★' : ''}
+              </div>
+              <div>{s.label}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+      <HymnEditor open={editor.open} hymn={editor.hymn} onClose={() => setEditor({ open: false, hymn: null })} onSave={saveHymn} />
+    </div>
+  );
+}
+
+// ---------------- Handout 5 Berita ----------------
+export function BeritaView() {
+  const { personal, update, beritaSel, setBeritaSel, openHymn, go, toast } = useApp();
+  const b = BERITA_DATA.find((x) => x.id === beritaSel) || BERITA_DATA[0];
+  const note = personal.beritaNotes[b.id] || '';
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap gap-2">
+        {BERITA_DATA.map((x) => (
+          <button
+            key={x.id}
+            onClick={() => setBeritaSel(x.id)}
+            className={cx(
+              'min-h-11 rounded-2xl px-5 text-[15px] font-extrabold transition',
+              beritaSel === x.id ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg' : 'bg-white/70 text-slate-700 hover:bg-white dark:bg-white/5 dark:text-slate-200'
+            )}
+          >
+            Berita {x.id}
+          </button>
+        ))}
+      </div>
+      <div className="grid gap-5 lg:grid-cols-12">
+        <Glass className="p-5 sm:p-6 lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Kidung: {b.kidung}</Pill>
+              {b.linkedHymns.map((hid) => (
+                <Btn key={hid} size="sm" variant="ghost" icon={Presentation} onClick={() => openHymn(hid)}>
+                  PPT
+                </Btn>
+              ))}
+            </div>
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{b.verses}</span>
+          </div>
+          <h2 className="mt-3 text-2xl font-black text-slate-900 dark:text-white">{b.title}</h2>
+          <div className="mt-4 rounded-2xl border-l-4 border-amber-500 bg-amber-500/10 p-4 text-[15px] leading-relaxed text-amber-950 dark:text-amber-100">
+            <div className="mb-1 text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-300">Ayat Kunci (Fase 1 Doa-Baca)</div>
+            {b.keyVerseText}
+          </div>
+          <div className="mt-5 space-y-3">
+            {b.outline.map((sec) => {
+              const key = `${b.id}-${sec.roman}`;
+              const checked = Boolean(personal.beritaChecked[key]);
+              return (
+                <Inset key={sec.roman} className="p-3.5">
+                  <button onClick={() => update('beritaChecked', (m) => ({ ...m, [key]: !checked }))} className="flex w-full items-start gap-3 text-left">
+                    {checked ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-500" /> : <Circle className="mt-0.5 h-6 w-6 shrink-0 text-slate-400" />}
+                    <span className={cx('text-base font-extrabold leading-snug text-slate-900 dark:text-white', checked && 'opacity-60')}>
+                      <span className="mr-1.5 text-indigo-600 dark:text-indigo-300">{sec.roman}.</span>
+                      {sec.title}
+                    </span>
+                  </button>
+                  {sec.points.length > 0 && (
+                    <ul className="ml-9 mt-2 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+                      {sec.points.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  )}
+                </Inset>
+              );
+            })}
+          </div>
+          <div className="mt-5 rounded-2xl border border-emerald-300/60 bg-emerald-500/10 p-4 text-[15px] leading-relaxed text-emerald-950 dark:border-emerald-800 dark:text-emerald-100">
+            <strong className="uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Fokus Berita {b.id}: </strong>
+            {b.fokus}
+          </div>
+        </Glass>
+        <Glass className="flex flex-col p-5 sm:p-6 lg:col-span-4">
+          <CardHeader
+            icon={BookOpen}
+            gradient="from-emerald-400 to-teal-600"
+            title={`Catatan Berita ${b.id}`}
+            subtitle="Untuk Fase 2 (Tukar Catatan 15')"
+            right={
+              <Btn
+                size="sm"
+                variant="ghost"
+                icon={Copy}
+                onClick={async () => toast((await copyToClipboard(`*Catatan ${b.title}*\n${note || '(belum diisi)'}`)) ? 'Catatan disalin!' : 'Tidak dapat menyalin.')}
+              >
+                Salin
+              </Btn>
+            }
+          />
+          <TextArea
+            rows={14}
+            className="mt-4 flex-1"
+            value={note}
+            onChange={(e) => update('beritaNotes', (m) => ({ ...m, [b.id]: e.target.value }))}
+            placeholder={`Tulis poin menyentuh, ayat kunci, dan nikmat dari Berita ${b.id}...`}
+          />
+          <Btn className="mt-3 w-full" icon={TimerIcon} onClick={() => go('flow', 'timer')}>
+            Buka Timer Group 45'
+          </Btn>
+        </Glass>
+      </div>
+    </div>
+  );
+}

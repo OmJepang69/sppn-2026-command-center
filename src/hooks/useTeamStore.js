@@ -1,0 +1,708 @@
+// ============================================================================
+// MESIN DATA TIM (Real-Time)
+// Mode "secure" (Vercel + Firebase):
+//   - BACA  : langsung dari Firebase via Server-Sent Events (live < 1 detik).
+//   - TULIS : lewat /api/write (server cek PIN/peran, validasi, lalu tulis).
+//   - Perubahan offline diantrikan di perangkat & dikirim otomatis saat online.
+// Mode "local" (tanpa server, mis. `npm run dev`):
+//   - Data tersimpan di perangkat & sinkron antar-tab via BroadcastChannel.
+// ============================================================================
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { normalizeShared, setIn, splitPath } from '../lib/normalize.js';
+import { readLocal, writeLocal, removeLocal, uid } from '../lib/utils.js';
+import { canEditSection, canEditCustomMenuState, memberKeyOf, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
+import { DEFAULT_SHARED } from '../data/defaults.js';
+
+const LS_DOC = (mode) => `sppn_v3_doc_${mode}`;
+const LS_PENDING = 'sppn_v3_pending';
+const LS_SESSION = 'sppn_v3_session';
+const LS_SERVER = 'sppn_v3_server_cfg';
+const LS_LOCAL_PINS = 'sppn_v3_local_pins';
+const CHANNEL = 'sppn_v3_team_channel';
+const FLUSH_DELAY = 700;
+const HEARTBEAT_MS = 120_000;
+
+const DEFAULT_LOCAL_PINS = {
+  koordinator: '2026',
+  musik: '1111',
+  gt: '2222',
+  corner: '3333',
+  kamera: '4444',
+  kesaksian: '5555'
+};
+
+async function sha256(text) {
+  try {
+    if (globalThis.crypto?.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`sppn-local:${text}`));
+      return Array.from(new Uint8Array(buf))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    }
+  } catch {
+    // jatuh ke fallback
+  }
+  let h = 0;
+  for (const ch of `sppn-local:${text}`) h = (Math.imul(31, h) + ch.charCodeAt(0)) | 0;
+  return `fb${h >>> 0}`;
+}
+
+async function loadLocalPins() {
+  const saved = readLocal(LS_LOCAL_PINS, null);
+  if (saved && saved.koordinator) return saved;
+  const pins = {};
+  for (const r of ROLE_IDS) {
+    if (r === 'peserta') pins[r] = { mode: 'open' };
+    else pins[r] = { mode: 'pin', hash: await sha256(DEFAULT_LOCAL_PINS[r]), isDefault: true };
+  }
+  writeLocal(LS_LOCAL_PINS, pins);
+  return pins;
+}
+
+function sectionWrapper(value, by) {
+  return { v: value, at: Date.now(), by };
+}
+
+function storedValueFor(path, value, session) {
+  if (SECTION_KEYS.includes(path)) return sectionWrapper(value, session?.name || '');
+  if (path.startsWith('shepherdingLogs/')) {
+    if (value === null) return null;
+    return {
+      ...value,
+      id: path.split('/')[1],
+      by: session?.name || '',
+      byKey: session?.memberKey || '',
+      roleId: session?.roleId || '',
+      at: value.at || Date.now()
+    };
+  }
+  return value;
+}
+
+export function useTeamStore({ notify }) {
+  const [mode, setMode] = useState('detecting'); // detecting | local | secure
+  const [reason, setReason] = useState('');
+  const [serverInfo, setServerInfo] = useState(null);
+  const [status, setStatus] = useState('idle'); // idle | connecting | live | polling | offline | error | local
+  const [statusDetail, setStatusDetail] = useState('');
+  const [lastSyncAt, setLastSyncAt] = useState(0);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  const [doc, setDoc] = useState({});
+  const [pendingVersion, setPendingVersion] = useState(0);
+  const [session, setSession] = useState(() => readLocal(LS_SESSION, null));
+  const [localPins, setLocalPins] = useState(null);
+
+  const docRef = useRef({});
+  const pendingRef = useRef(new Map());
+  const notesRef = useRef([]);
+  const flushTimer = useRef(null);
+  const flushing = useRef(false);
+  const retryDelay = useRef(2000);
+  const sessionRef = useRef(session);
+  const notifyRef = useRef(notify);
+  const persistTimer = useRef(null);
+  const channelRef = useRef(null);
+
+  sessionRef.current = session;
+  notifyRef.current = notify;
+
+  const persistDoc = useCallback((m) => {
+    clearTimeout(persistTimer.current);
+    persistTimer.current = setTimeout(() => writeLocal(LS_DOC(m), docRef.current), 800);
+  }, []);
+
+  const replaceDoc = useCallback(
+    (next, m) => {
+      docRef.current = next && typeof next === 'object' ? next : {};
+      setDoc(docRef.current);
+      persistDoc(m);
+    },
+    [persistDoc]
+  );
+
+  const persistPending = useCallback(() => {
+    writeLocal(LS_PENDING, { entries: [...pendingRef.current.values()], notes: notesRef.current });
+  }, []);
+
+  // ---------- 1. Deteksi server ----------
+  useEffect(() => {
+    let cancelled = false;
+    const ctrl = new AbortController();
+    const timeout = setTimeout(() => ctrl.abort(), 8000);
+    (async () => {
+      let cfg = null;
+      let networkFailed = false;
+      try {
+        const res = await fetch('/api/config', { cache: 'no-store', signal: ctrl.signal });
+        const type = res.headers.get('content-type') || '';
+        if (res.ok && type.includes('application/json')) cfg = await res.json();
+      } catch {
+        networkFailed = true;
+      }
+      clearTimeout(timeout);
+      if (cancelled) return;
+      if (!cfg && networkFailed) {
+        const cached = readLocal(LS_SERVER, null);
+        if (cached?.secure) cfg = { ...cached, offline: true };
+      }
+      if (cfg?.secure && /^https:\/\//.test(cfg.dbUrl || '') && cfg.statePath) {
+        writeLocal(LS_SERVER, { secure: true, dbUrl: cfg.dbUrl, room: cfg.room, statePath: cfg.statePath, roles: cfg.roles });
+        setServerInfo(cfg);
+        const saved = readLocal(LS_PENDING, { entries: [], notes: [] });
+        pendingRef.current = new Map((saved.entries || []).filter((e) => e && e.path).map((e) => [e.path, e]));
+        notesRef.current = Array.isArray(saved.notes) ? saved.notes : [];
+        docRef.current = readLocal(LS_DOC('secure'), {});
+        setDoc(docRef.current);
+        setPendingVersion((v) => v + 1);
+        setMode('secure');
+        if (cfg.offline) setStatus('offline');
+      } else {
+        setReason(cfg?.reason || 'Server API (/api) belum aktif — berjalan di Mode Lokal perangkat ini.');
+        docRef.current = readLocal(LS_DOC('local'), {});
+        setDoc(docRef.current);
+        setLocalPins(await loadLocalPins());
+        setMode('local');
+        setStatus('local');
+      }
+    })();
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+      ctrl.abort();
+    };
+  }, []);
+
+  // ---------- 2. Validasi sesi sesuai mode ----------
+  useEffect(() => {
+    if (mode === 'detecting') return;
+    const s = sessionRef.current;
+    if (s && s.mode !== mode) {
+      setSession(null);
+      removeLocal(LS_SESSION);
+      return;
+    }
+    if (mode === 'secure' && s?.token && navigator.onLine) {
+      fetch('/api/session', { headers: { Authorization: `Bearer ${s.token}` }, cache: 'no-store' })
+        .then((res) => {
+          if (res.status === 401) {
+            setSession(null);
+            removeLocal(LS_SESSION);
+            notifyRef.current?.('Sesi berakhir atau PIN peran diganti. Silakan login ulang.');
+          }
+        })
+        .catch(() => {});
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (session) writeLocal(LS_SESSION, session);
+    else removeLocal(LS_SESSION);
+  }, [session]);
+
+  // ---------- 3. Online / offline ----------
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+
+  // ---------- 4. Penarikan & streaming data (secure) ----------
+  const stateUrl = serverInfo ? `${serverInfo.dbUrl}/${serverInfo.statePath}.json` : '';
+
+  const pullSnapshot = useCallback(async () => {
+    if (!stateUrl) return false;
+    try {
+      const res = await fetch(stateUrl, { cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) {
+        setStatus('error');
+        setStatusDetail('Rules Firebase belum mengizinkan baca. Pasang rules dari Admin Studio › Cloud & Keamanan.');
+        return false;
+      }
+      if (!res.ok) throw new Error(String(res.status));
+      replaceDoc((await res.json()) || {}, 'secure');
+      setLastSyncAt(Date.now());
+      return true;
+    } catch {
+      return false;
+    }
+  }, [stateUrl, replaceDoc]);
+
+  useEffect(() => {
+    if (mode !== 'secure' || !stateUrl) return undefined;
+    if (!online) {
+      setStatus('offline');
+      return undefined;
+    }
+    let closed = false;
+    let es = null;
+    let liveOk = false;
+    setStatus('connecting');
+
+    const applyEvent = (kind, raw) => {
+      let msg;
+      try {
+        msg = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (!msg || typeof msg.path !== 'string') return;
+      const base = splitPath(msg.path);
+      let next = docRef.current;
+      if (kind === 'put') {
+        next = base.length ? setIn(next, base, msg.data) : msg.data || {};
+      } else if (msg.data && typeof msg.data === 'object') {
+        for (const [k, v] of Object.entries(msg.data)) next = setIn(next, [...base, ...splitPath(k)], v);
+      }
+      replaceDoc(next, 'secure');
+      setLastSyncAt(Date.now());
+    };
+
+    if (typeof EventSource !== 'undefined') {
+      es = new EventSource(stateUrl);
+      es.addEventListener('open', () => {
+        if (closed) return;
+        liveOk = true;
+        setStatus('live');
+        setStatusDetail('');
+      });
+      es.addEventListener('put', (e) => applyEvent('put', e.data));
+      es.addEventListener('patch', (e) => applyEvent('patch', e.data));
+      es.addEventListener('cancel', () => {
+        setStatus('error');
+        setStatusDetail('Firebase menolak streaming (cek Rules baca untuk node state).');
+      });
+      let lastFallbackPull = 0;
+      es.addEventListener('error', () => {
+        if (closed) return;
+        liveOk = false;
+        setStatus(navigator.onLine ? 'polling' : 'offline');
+        // Tarik snapshot segera (maks. 1x per 10 detik) agar data tidak menunggu interval polling
+        if (navigator.onLine && Date.now() - lastFallbackPull > 10_000) {
+          lastFallbackPull = Date.now();
+          pullSnapshot();
+        }
+      });
+    } else {
+      pullSnapshot().then((ok) => !closed && setStatus(ok ? 'polling' : 'error'));
+    }
+
+    const poll = setInterval(() => {
+      if (!liveOk && document.visibilityState === 'visible') {
+        pullSnapshot().then((ok) => {
+          if (!closed && ok) setStatus((s) => (s === 'live' ? s : 'polling'));
+        });
+      }
+    }, 15_000);
+
+    return () => {
+      closed = true;
+      clearInterval(poll);
+      if (es) es.close();
+    };
+  }, [mode, stateUrl, online, pullSnapshot, replaceDoc]);
+
+  // ---------- 5. Pengiriman antrean perubahan (secure) ----------
+  const flush = useCallback(async () => {
+    const s = sessionRef.current;
+    if (mode !== 'secure' || !s?.token || flushing.current) return;
+    if (!navigator.onLine) {
+      setStatus('offline');
+      return;
+    }
+    const entries = [...pendingRef.current.values()].slice(0, 25);
+    if (!entries.length) return;
+    flushing.current = true;
+    const notes = [...new Set(notesRef.current)].slice(-3);
+    const note = notes.join(' • ').slice(0, 240);
+    let retry = false;
+    try {
+      const res = await fetch('/api/write', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        body: JSON.stringify({ ops: entries.map((e) => ({ path: e.path, value: e.value })), note })
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        entries.forEach((e) => {
+          if (pendingRef.current.get(e.path) === e) pendingRef.current.delete(e.path);
+        });
+        notesRef.current = notesRef.current.filter((n) => !notes.includes(n));
+        retryDelay.current = 2000;
+        setLastSyncAt(Date.now());
+      } else if (res.status === 401) {
+        pendingRef.current.clear();
+        notesRef.current = [];
+        setSession(null);
+        notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
+      } else if ([400, 403, 404, 413].includes(res.status)) {
+        entries.forEach((e) => pendingRef.current.delete(e.path));
+        notesRef.current = [];
+        notifyRef.current?.(body.error || 'Perubahan ditolak server.');
+        pullSnapshot();
+      } else {
+        retry = true;
+      }
+    } catch {
+      retry = true;
+    }
+    flushing.current = false;
+    persistPending();
+    setPendingVersion((v) => v + 1);
+    if (retry) {
+      setStatus(navigator.onLine ? 'error' : 'offline');
+      setStatusDetail('Perubahan diantrikan & akan dikirim ulang otomatis.');
+      clearTimeout(flushTimer.current);
+      flushTimer.current = setTimeout(() => flush(), retryDelay.current);
+      retryDelay.current = Math.min(retryDelay.current * 2, 30_000);
+    } else if (pendingRef.current.size) {
+      clearTimeout(flushTimer.current);
+      flushTimer.current = setTimeout(() => flush(), 50);
+    }
+  }, [mode, persistPending, pullSnapshot]);
+
+  const scheduleFlush = useCallback(() => {
+    clearTimeout(flushTimer.current);
+    flushTimer.current = setTimeout(() => flush(), FLUSH_DELAY);
+  }, [flush]);
+
+  useEffect(() => {
+    if (mode === 'secure' && online && session?.token && pendingRef.current.size) {
+      retryDelay.current = 2000;
+      scheduleFlush();
+    }
+  }, [mode, online, session, scheduleFlush]);
+
+  useEffect(() => {
+    const beforeUnload = (e) => {
+      if (pendingRef.current.size && navigator.onLine) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => window.removeEventListener('beforeunload', beforeUnload);
+  }, []);
+
+  // ---------- 6. Mode lokal: sinkron antar-tab ----------
+  useEffect(() => {
+    if (mode !== 'local') return undefined;
+    let bc = null;
+    try {
+      bc = new BroadcastChannel(CHANNEL);
+      channelRef.current = bc;
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === 'doc' && ev.data.doc) {
+          docRef.current = ev.data.doc;
+          setDoc(ev.data.doc);
+          setLastSyncAt(Date.now());
+        }
+        if (ev.data?.type === 'pins') loadLocalPins().then(setLocalPins);
+      };
+    } catch {
+      // BroadcastChannel tidak didukung
+    }
+    const onStorage = (e) => {
+      if (e.key === LS_DOC('local') && e.newValue) {
+        try {
+          docRef.current = JSON.parse(e.newValue);
+          setDoc(docRef.current);
+        } catch {
+          // abaikan
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      if (bc) bc.close();
+      channelRef.current = null;
+    };
+  }, [mode]);
+
+  const writeLocalDoc = useCallback((next) => {
+    docRef.current = next;
+    setDoc(next);
+    writeLocal(LS_DOC('local'), next);
+    setLastSyncAt(Date.now());
+    try {
+      channelRef.current?.postMessage({ type: 'doc', doc: next });
+    } catch {
+      // abaikan
+    }
+  }, []);
+
+  // ---------- 7. Kehadiran (presence) ----------
+  useEffect(() => {
+    if (!session || mode === 'detecting') return undefined;
+    const beat = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (mode === 'secure' && session.token && navigator.onLine) {
+        fetch('/api/write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+          body: JSON.stringify({ ops: [{ path: `presence/${session.memberKey}`, value: true }] })
+        }).catch(() => {});
+      } else if (mode === 'local') {
+        writeLocalDoc(
+          setIn(docRef.current, ['presence', session.memberKey], { name: session.name, roleId: session.roleId, lastSeen: Date.now() })
+        );
+      }
+    };
+    beat();
+    const t = setInterval(beat, HEARTBEAT_MS);
+    document.addEventListener('visibilitychange', beat);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', beat);
+    };
+  }, [session, mode, writeLocalDoc]);
+
+  // ---------- 8. API untuk UI ----------
+  const canEdit = useCallback((sectionKey) => canEditSection(session?.roleId, sectionKey), [session]);
+  const canEditMenu = useCallback((menu) => canEditCustomMenuState(session?.roleId, menu), [session]);
+
+  const commitRaw = useCallback(
+    (path, value, note) => {
+      const s = sessionRef.current;
+      if (!s) return false;
+      if (mode === 'secure') {
+        const entry = { path, value, at: Date.now() };
+        pendingRef.current.set(path, entry);
+        if (note) notesRef.current.push(note);
+        persistPending();
+        setPendingVersion((v) => v + 1);
+        scheduleFlush();
+        return true;
+      }
+      if (mode === 'local') {
+        const now = Date.now();
+        let next = setIn(docRef.current, splitPath(path), storedValueFor(path, value, s));
+        if (note) {
+          const id = `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+          next = setIn(next, ['activity', id], { id, at: now, user: s.name, roleId: s.roleId, action: note });
+          const ids = Object.keys(next.activity || {}).sort();
+          ids.slice(0, Math.max(0, ids.length - 80)).forEach((k) => {
+            next = setIn(next, ['activity', k], null);
+          });
+        }
+        next = setIn(next, ['meta', 'updatedAt'], now);
+        writeLocalDoc(next);
+        return true;
+      }
+      return false;
+    },
+    [mode, persistPending, scheduleFlush, writeLocalDoc]
+  );
+
+  const commit = useCallback(
+    (sectionKey, value, note) => {
+      if (!canEditSection(sessionRef.current?.roleId, sectionKey)) {
+        notifyRef.current?.('Mode Pantau: peran Anda tidak berhak mengubah bagian ini.');
+        return false;
+      }
+      return commitRaw(sectionKey, value, note);
+    },
+    [commitRaw]
+  );
+
+  const commitLog = useCallback((id, value, note) => commitRaw(`shepherdingLogs/${id}`, value, note), [commitRaw]);
+
+  const commitCustomState = useCallback(
+    (menu, map, note) => {
+      if (!canEditCustomMenuState(sessionRef.current?.roleId, menu)) {
+        notifyRef.current?.('Checklist tim ini hanya dapat diisi peran yang ditunjuk Koordinator.');
+        return false;
+      }
+      return commitRaw(`customState/${menu.id}`, map, note);
+    },
+    [commitRaw]
+  );
+
+  // Dokumen + perubahan yang belum terkirim (optimistic UI)
+  const shared = useMemo(() => {
+    let view = doc;
+    if (mode === 'secure') {
+      for (const e of pendingRef.current.values()) {
+        view = setIn(view, splitPath(e.path), storedValueFor(e.path, e.value, sessionRef.current));
+      }
+    }
+    return normalizeShared(view);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, pendingVersion, mode]);
+
+  const roleModes = useMemo(() => {
+    if (mode === 'secure') return serverInfo?.roles || {};
+    if (mode === 'local' && localPins) return Object.fromEntries(ROLE_IDS.map((r) => [r, localPins[r]?.mode || 'locked']));
+    return {};
+  }, [mode, serverInfo, localPins]);
+
+  const login = useCallback(
+    async ({ roleId, name, pin }) => {
+      const cleanName = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      if (cleanName.length < 2) return { ok: false, error: 'Nama minimal 2 huruf.' };
+      if (mode === 'secure') {
+        try {
+          const res = await fetch('/api/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ roleId, name: cleanName, pin })
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) return { ok: false, error: body.error || 'Login gagal.' };
+          setSession({ mode: 'secure', roleId: body.roleId, name: body.name, memberKey: body.memberKey, token: body.token, exp: body.exp });
+          return { ok: true };
+        } catch {
+          return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+        }
+      }
+      if (mode === 'local') {
+        const pins = localPins || (await loadLocalPins());
+        const rec = pins[roleId];
+        if (!rec || rec.mode === 'locked') return { ok: false, error: 'Peran ini belum diaktifkan Koordinator.' };
+        if (rec.mode === 'pin' && (await sha256(String(pin || ''))) !== rec.hash) return { ok: false, error: 'PIN tidak sesuai.' };
+        setSession({ mode: 'local', roleId, name: cleanName, memberKey: memberKeyOf(roleId, cleanName) });
+        return { ok: true };
+      }
+      return { ok: false, error: 'Aplikasi masih memeriksa server, coba lagi sebentar.' };
+    },
+    [mode, localPins]
+  );
+
+  const logout = useCallback(() => {
+    setSession(null);
+  }, []);
+
+  const setPins = useCallback(
+    async (changes) => {
+      const s = sessionRef.current;
+      if (s?.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+      if (mode === 'secure') {
+        try {
+          const res = await fetch('/api/pins', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+            body: JSON.stringify({ pins: changes })
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) return { ok: false, error: body.error || 'Gagal menyimpan PIN.' };
+          setServerInfo((info) => ({ ...info, roles: body.roles }));
+          if (body.token) setSession((cur) => ({ ...cur, token: body.token }));
+          return { ok: true };
+        } catch {
+          return { ok: false, error: 'Tidak dapat menghubungi server.' };
+        }
+      }
+      const pins = { ...(localPins || (await loadLocalPins())) };
+      for (const [roleId, value] of Object.entries(changes)) {
+        if (!ROLE_IDS.includes(roleId) || value === null || value === undefined) continue;
+        if (value === '__open__' && roleId !== 'koordinator') pins[roleId] = { mode: 'open' };
+        else if (value === '__locked__' && roleId !== 'koordinator') pins[roleId] = { mode: 'locked' };
+        else if (/^[A-Za-z0-9]{4,32}$/.test(value)) pins[roleId] = { mode: 'pin', hash: await sha256(value) };
+        else return { ok: false, error: 'PIN harus 4–32 karakter huruf/angka.' };
+      }
+      writeLocal(LS_LOCAL_PINS, pins);
+      setLocalPins(pins);
+      try {
+        channelRef.current?.postMessage({ type: 'pins' });
+      } catch {
+        // abaikan
+      }
+      return { ok: true };
+    },
+    [mode, localPins]
+  );
+
+  const refresh = useCallback(async () => {
+    if (mode === 'secure') {
+      const ok = await pullSnapshot();
+      if (pendingRef.current.size) flush();
+      return ok;
+    }
+    docRef.current = readLocal(LS_DOC('local'), {});
+    setDoc(docRef.current);
+    return true;
+  }, [mode, pullSnapshot, flush]);
+
+  // Kembalikan seluruh data bersama ke bawaan (khusus koordinator)
+  const resetSharedToDefaults = useCallback(() => {
+    const sections = {
+      event: DEFAULT_SHARED.event,
+      schedule: DEFAULT_SHARED.schedule,
+      packing: DEFAULT_SHARED.packing,
+      packingCats: DEFAULT_SHARED.packingCats,
+      prohibited: DEFAULT_SHARED.prohibited,
+      transport: DEFAULT_SHARED.transport,
+      location: DEFAULT_SHARED.location,
+      contacts: DEFAULT_SHARED.contacts,
+      rules: DEFAULT_SHARED.rules,
+      'ministry/coordinator': DEFAULT_SHARED.ministry.coordinator,
+      'ministry/musicChoir': DEFAULT_SHARED.ministry.musicChoir,
+      'ministry/gt': DEFAULT_SHARED.ministry.gt,
+      'ministry/fttCorner': DEFAULT_SHARED.ministry.fttCorner,
+      'ministry/cornerRoster': DEFAULT_SHARED.ministry.cornerRoster,
+      'ministry/camera': DEFAULT_SHARED.ministry.camera,
+      'ministry/testimonies': DEFAULT_SHARED.ministry.testimonies,
+      hymnsPpt: DEFAULT_SHARED.hymnsPpt
+    };
+    Object.entries(sections).forEach(([k, v], i) => commit(k, v, i === 0 ? 'Mengembalikan seluruh data tim ke bawaan.' : undefined));
+  }, [commit]);
+
+  // Pulihkan data bersama dari file backup (khusus koordinator)
+  const importShared = useCallback(
+    (backup) => {
+      const s = normalizeShared({});
+      const src = backup && typeof backup === 'object' ? backup : {};
+      const fields = ['event', 'schedule', 'packing', 'packingCats', 'prohibited', 'transport', 'location', 'contacts', 'rules', 'customMenus', 'hymnsPpt'];
+      let count = 0;
+      fields.forEach((k) => {
+        if (src[k] !== undefined && typeof src[k] === typeof s[k]) {
+          commit(k, src[k], count === 0 ? 'Memulihkan data tim dari file backup.' : undefined);
+          count += 1;
+        }
+      });
+      if (src.ministry && typeof src.ministry === 'object') {
+        ['coordinator', 'musicChoir', 'gt', 'fttCorner', 'cornerRoster', 'camera', 'testimonies'].forEach((k) => {
+          if (src.ministry[k] !== undefined) {
+            commit(`ministry/${k}`, src.ministry[k]);
+            count += 1;
+          }
+        });
+      }
+      return count;
+    },
+    [commit]
+  );
+
+  return {
+    mode,
+    reason,
+    serverInfo,
+    status: mode === 'local' ? 'local' : status,
+    statusDetail,
+    lastSyncAt,
+    online,
+    pendingCount: pendingRef.current.size,
+    shared,
+    session,
+    roleModes,
+    localPinsAreDefault: mode === 'local' && Boolean(localPins?.koordinator?.isDefault),
+    login,
+    logout,
+    commit,
+    commitLog,
+    commitCustomState,
+    canEdit,
+    canEditMenu,
+    setPins,
+    refresh,
+    resetSharedToDefaults,
+    importShared,
+    newId: uid
+  };
+}

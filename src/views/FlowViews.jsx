@@ -1,0 +1,460 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2, Circle, Clock, BookOpen, Presentation, Timer as TimerIcon, MessageSquare, Plus, Pencil, Trash2, ArrowUp, ArrowDown,
+  Play, Pause, SkipBack, SkipForward, RotateCcw, Volume2, VolumeX, CalendarDays, BedDouble, HeartHandshake, Minus
+} from 'lucide-react';
+import { useApp } from '../context.js';
+import {
+  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, EmptyState, CheckRow, useDraft
+} from '../components/ui.jsx';
+import { SCHEDULE_CATEGORIES, GROUP_STUDY_PHASES } from '../data/defaults.js';
+import { BERITA_DATA } from '../data/berita.js';
+import { cx, formatTimer, uid, moveItem, relativeTime } from '../lib/utils.js';
+
+// ============================================================================
+// JADWAL HARIAN (status & catatan = pribadi; isi agenda = dikelola Koordinator)
+// ============================================================================
+
+function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
+  const [draft, setDraft] = useDraft(initial, open);
+  if (!open || !draft) return null;
+  const set = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  const toggleHymn = (id) =>
+    set('linkedHymns', draft.linkedHymns.includes(id) ? draft.linkedHymns.filter((x) => x !== id) : [...draft.linkedHymns, id]);
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={initial?.title ? 'Edit Agenda' : 'Tambah Agenda Baru'}
+      icon={CalendarDays}
+      gradient="from-sky-400 to-indigo-600"
+      footer={
+        <>
+          <Btn variant="ghost" onClick={onClose}>
+            Batal
+          </Btn>
+          <Btn
+            onClick={() => {
+              if (!draft.title.trim()) return;
+              onSave({ ...draft, title: draft.title.trim(), time: draft.time.trim() });
+            }}
+          >
+            Simpan Agenda
+          </Btn>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Hari">
+          <Select value={draft.day} onChange={(e) => set('day', e.target.value)}>
+            {days.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label} ({d.sub})
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Waktu">
+          <TextInput value={draft.time} placeholder="cth: 19.00–20.00" onChange={(e) => set('time', e.target.value)} />
+        </Field>
+        <Field label="Judul Agenda" className="sm:col-span-2">
+          <TextInput value={draft.title} onChange={(e) => set('title', e.target.value)} />
+        </Field>
+        <Field label="Kategori">
+          <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
+            {Object.entries(SCHEDULE_CATEGORIES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Tautkan Berita">
+          <Select value={draft.linkedBerita || ''} onChange={(e) => set('linkedBerita', Number(e.target.value) || null)}>
+            <option value="">— Tidak ada —</option>
+            {BERITA_DATA.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Detail / Keterangan" className="sm:col-span-2">
+          <TextArea rows={3} value={draft.detail} onChange={(e) => set('detail', e.target.value)} />
+        </Field>
+        <div className="sm:col-span-2">
+          <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">Tautkan PPT Kidung</div>
+          <div className="flex flex-wrap gap-2">
+            {hymns.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => toggleHymn(h.id)}
+                className={cx(
+                  'min-h-9 rounded-xl px-3 text-sm font-bold transition',
+                  draft.linkedHymns.includes(h.id) ? 'bg-indigo-600 text-white' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300'
+                )}
+              >
+                {h.code}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+export function ScheduleView() {
+  const { shared, personal, update, store, go, openHymn, openBerita, routeParams, toast } = useApp();
+  const days = shared.event.days;
+  const [selectedDay, setSelectedDay] = useState(routeParams?.day || days[1]?.id || days[0]?.id);
+  const [filter, setFilter] = useState('all');
+  const [noteOpen, setNoteOpen] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const canEdit = store.canEdit('schedule');
+
+  useEffect(() => {
+    if (routeParams?.day) setSelectedDay(routeParams.day);
+  }, [routeParams]);
+
+  const list = shared.schedule.filter((s) => s.day === selectedDay && (filter === 'all' || s.category === filter));
+
+  const cycle = (id) => {
+    const order = ['todo', 'active', 'done'];
+    const cur = personal.scheduleStatus[id] || 'todo';
+    update('scheduleStatus', (m) => ({ ...m, [id]: order[(order.indexOf(cur) + 1) % order.length] }));
+  };
+
+  const saveAgenda = (item) => {
+    const exists = shared.schedule.some((s) => s.id === item.id);
+    const next = exists ? shared.schedule.map((s) => (s.id === item.id ? item : s)) : [...shared.schedule, item];
+    store.commit('schedule', next, `${exists ? 'Mengubah' : 'Menambah'} agenda: ${item.time} ${item.title}`);
+    setSelectedDay(item.day);
+    setEditing(null);
+    toast('Agenda tersimpan & tersinkron ke seluruh tim.');
+  };
+
+  const removeAgenda = (item) => {
+    if (!window.confirm(`Hapus agenda "${item.title}"?`)) return;
+    store.commit('schedule', shared.schedule.filter((s) => s.id !== item.id), `Menghapus agenda: ${item.title}`);
+  };
+
+  const moveAgenda = (item, delta) => {
+    const sameDay = shared.schedule.filter((s) => s.day === item.day);
+    const idx = sameDay.findIndex((s) => s.id === item.id);
+    const target = sameDay[idx + delta];
+    if (!target) return;
+    const a = shared.schedule.findIndex((s) => s.id === item.id);
+    const b = shared.schedule.findIndex((s) => s.id === target.id);
+    store.commit('schedule', moveItem(shared.schedule, a, b - a));
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {days.map((d) => {
+          const items = shared.schedule.filter((s) => s.day === d.id);
+          const done = items.filter((s) => personal.scheduleStatus[s.id] === 'done').length;
+          const active = selectedDay === d.id;
+          return (
+            <Glass
+              as="button"
+              key={d.id}
+              onClick={() => setSelectedDay(d.id)}
+              className={cx('p-4 text-left transition', active ? 'ring-4 ring-indigo-500/40' : 'hover:-translate-y-0.5')}
+            >
+              <div className="text-base font-extrabold text-slate-900 dark:text-white">{d.label}</div>
+              <div className="text-sm text-slate-500 dark:text-slate-400">{d.sub}</div>
+              <div className="mt-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                {done}/{items.length} selesai
+              </div>
+            </Glass>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {['all', ...Object.keys(SCHEDULE_CATEGORIES)].map((f) => (
+            <button
+              key={f}
+              onClick={() => setFilter(f)}
+              className={cx(
+                'min-h-10 rounded-full px-4 text-sm font-bold transition',
+                filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-white/5 dark:text-slate-300'
+              )}
+            >
+              {f === 'all' ? 'Semua' : SCHEDULE_CATEGORIES[f].label}
+            </button>
+          ))}
+        </div>
+        {canEdit && (
+          <Btn
+            icon={Plus}
+            onClick={() =>
+              setEditing({ id: uid('ag'), day: selectedDay, time: '', title: '', category: 'general', detail: '', linkedBerita: null, linkedHymns: [] })
+            }
+          >
+            Tambah Agenda
+          </Btn>
+        )}
+      </div>
+
+      <div className="grid gap-3 xl:grid-cols-2">
+        {list.length === 0 && <EmptyState>Belum ada agenda pada hari/kategori ini.</EmptyState>}
+        {list.map((item) => {
+          const st = personal.scheduleStatus[item.id] || 'todo';
+          const meta = SCHEDULE_CATEGORIES[item.category] || SCHEDULE_CATEGORIES.general;
+          const note = personal.scheduleNotes[item.id] || '';
+          return (
+            <Glass key={item.id} className={cx('p-4 sm:p-5', st === 'active' && 'ring-4 ring-amber-400/50', st === 'done' && 'opacity-75')}>
+              <div className="flex items-start gap-3">
+                <button onClick={() => cycle(item.id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition hover:bg-slate-500/10" title="Ubah status: Belum → Berjalan → Selesai">
+                  {st === 'done' ? (
+                    <CheckCircle2 className="h-7 w-7 text-emerald-500" />
+                  ) : st === 'active' ? (
+                    <Clock className="h-7 w-7 animate-pulse text-amber-500" />
+                  ) : (
+                    <Circle className="h-7 w-7 text-slate-400" />
+                  )}
+                </button>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-lg bg-slate-900/5 px-2 py-0.5 font-mono text-sm font-extrabold text-slate-800 dark:bg-white/10 dark:text-slate-100">{item.time}</span>
+                    <Pill className={meta.cls}>{meta.label}</Pill>
+                    {st === 'active' && <Pill className="bg-amber-500 text-white">BERJALAN</Pill>}
+                  </div>
+                  <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{item.title}</h3>
+                  <p className="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">{item.detail}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {item.linkedBerita && (
+                      <Btn size="sm" variant="ghost" icon={BookOpen} onClick={() => openBerita(item.linkedBerita)}>
+                        Berita {item.linkedBerita}
+                      </Btn>
+                    )}
+                    {item.linkedHymns.map((hid) => {
+                      const h = shared.hymnsPpt.find((x) => x.id === hid);
+                      return h ? (
+                        <Btn key={hid} size="sm" variant="ghost" icon={Presentation} onClick={() => openHymn(hid)}>
+                          PPT {h.code}
+                        </Btn>
+                      ) : null;
+                    })}
+                    {item.category === 'grouping' && (
+                      <Btn size="sm" variant="warning" icon={TimerIcon} onClick={() => go('flow', 'timer')}>
+                        Timer 45'
+                      </Btn>
+                    )}
+                    <Btn size="sm" variant="ghost" icon={MessageSquare} onClick={() => setNoteOpen(noteOpen === item.id ? null : item.id)}>
+                      {note ? 'Catatan ✓' : 'Catatan'}
+                    </Btn>
+                  </div>
+                  {noteOpen === item.id && (
+                    <TextArea
+                      className="mt-3"
+                      rows={2}
+                      value={note}
+                      placeholder="Catatan pribadi untuk agenda ini..."
+                      onChange={(e) => update('scheduleNotes', (m) => ({ ...m, [item.id]: e.target.value }))}
+                    />
+                  )}
+                </div>
+                {canEdit && (
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <IconBtn icon={Pencil} label="Edit agenda" tone="plain" className="h-9 w-9" onClick={() => setEditing(item)} />
+                    <IconBtn icon={ArrowUp} label="Naikkan" tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, -1)} />
+                    <IconBtn icon={ArrowDown} label="Turunkan" tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, 1)} />
+                    <IconBtn icon={Trash2} label="Hapus agenda" tone="danger" className="h-9 w-9" onClick={() => removeAgenda(item)} />
+                  </div>
+                )}
+              </div>
+            </Glass>
+          );
+        })}
+      </div>
+
+      <AgendaModal open={Boolean(editing)} initial={editing} days={days} hymns={shared.hymnsPpt} onClose={() => setEditing(null)} onSave={saveAgenda} />
+    </div>
+  );
+}
+
+// ============================================================================
+// TIMER GROUP BELAJAR 45 MENIT
+// ============================================================================
+
+export function TimerView() {
+  const { timer, personal } = useApp();
+  const { phaseIndex, timeLeft, running, setRunning, jumpTo, reset, soundEnabled, setSoundEnabled, memberCount, setMemberCount } = timer;
+  const phase = GROUP_STUDY_PHASES[phaseIndex];
+  const pct = Math.round(((phase.durationSec - timeLeft) / phase.durationSec) * 100);
+  const perMember = Math.floor((10 * 60) / Math.max(1, memberCount));
+
+  return (
+    <Glass className="overflow-hidden">
+      <div className={cx('bg-gradient-to-br p-6 text-white sm:p-8', phase.accent)}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Pill className="bg-white/20 text-sm text-white">
+            {phase.title} ({phase.minutes} Menit)
+          </Pill>
+          <div className="flex items-center gap-2">
+            <Pill className="bg-black/20 text-sm text-white">{personal.profile.sportHallTeam}</Pill>
+            <button onClick={() => setSoundEnabled(!soundEnabled)} className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30" aria-label="Bunyi bel ganti fase">
+              {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+        <div className="my-8 text-center">
+          <div className="font-mono text-7xl font-black tabular-nums tracking-tight sm:text-8xl lg:text-9xl">{formatTimer(timeLeft)}</div>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-white/90 sm:text-lg">{phase.desc}</p>
+        </div>
+        <div className="h-3 w-full overflow-hidden rounded-full bg-black/25">
+          <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+          <button disabled={phaseIndex === 0} onClick={() => jumpTo(phaseIndex - 1)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 disabled:opacity-40" aria-label="Fase sebelumnya">
+            <SkipBack className="h-6 w-6" />
+          </button>
+          <button onClick={() => setRunning(!running)} className="inline-flex min-h-14 min-w-[190px] items-center justify-center gap-2 rounded-2xl bg-white px-7 text-lg font-black text-slate-900 shadow-xl transition hover:scale-105">
+            {running ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
+            {running ? 'Jeda Timer' : 'Mulai Timer'}
+          </button>
+          <button
+            disabled={phaseIndex === GROUP_STUDY_PHASES.length - 1}
+            onClick={() => jumpTo(phaseIndex + 1)}
+            className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 disabled:opacity-40"
+            aria-label="Fase berikutnya"
+          >
+            <SkipForward className="h-6 w-6" />
+          </button>
+          <button onClick={reset} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-black/25 hover:bg-black/40" aria-label="Reset 45 menit">
+            <RotateCcw className="h-6 w-6" />
+          </button>
+        </div>
+      </div>
+      <div className="space-y-4 p-5 sm:p-6">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {GROUP_STUDY_PHASES.map((p, idx) => (
+            <button
+              key={p.id}
+              onClick={() => jumpTo(idx)}
+              className={cx(
+                'rounded-2xl border p-4 text-left transition',
+                idx === phaseIndex ? 'border-indigo-500 bg-indigo-500/5 ring-4 ring-indigo-500/20' : 'border-slate-200/80 bg-white/50 dark:border-white/10 dark:bg-white/5'
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span className={cx('rounded-lg px-2 py-0.5 text-xs font-extrabold', p.pill)}>{p.minutes} MENIT</span>
+                {idx < phaseIndex && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
+              </div>
+              <div className="mt-2 text-[15px] font-extrabold text-slate-900 dark:text-white">{p.title}</div>
+            </button>
+          ))}
+        </div>
+        <Inset className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+          <div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white">Kalkulator Waktu Bicara Fase 3 (10' Outline)</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">Bagi adil waktu membicarakan outline sesuai jumlah anggota.</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-1.5">
+              <IconBtn icon={Minus} label="Kurangi anggota" onClick={() => setMemberCount(Math.max(2, memberCount - 1))} />
+              <span className="min-w-[84px] text-center text-base font-extrabold text-slate-900 dark:text-white">{memberCount} Orang</span>
+              <IconBtn icon={Plus} label="Tambah anggota" onClick={() => setMemberCount(Math.min(20, memberCount + 1))} />
+            </div>
+            <Pill className="bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-sm text-slate-950">
+              ± {Math.floor(perMember / 60)}m {perMember % 60}d / org
+            </Pill>
+          </div>
+        </Inset>
+      </div>
+    </Glass>
+  );
+}
+
+// ============================================================================
+// KAMAR & PENDAMPINGAN PEMUDA
+// ============================================================================
+
+export function RoomView() {
+  const { shared, personal, update, store, toast } = useApp();
+  const [name, setName] = useState('');
+  const [info, setInfo] = useState('');
+  const logs = shared.shepherdingLogs;
+  const myKey = store.session?.memberKey;
+  const isAdmin = store.session?.roleId === 'koordinator';
+
+  const nights = useMemo(
+    () => [
+      { key: 'day24', title: 'Kamis, 24 Desember (Malam 1)' },
+      { key: 'day25', title: 'Jumat, 25 Desember (Malam 2)' }
+    ],
+    []
+  );
+  const items = [
+    { field: 'pendampinganMakan', label: 'Pendampingan saat makan (peka terhadap pemuda / semester akhir)' },
+    { field: 'penuntutan', label: '21.30–22.30 Penuntutan (sharing pengalaman & sukacita pelatihan)' },
+    { field: 'doaMalam', label: 'Doa Malam Kamar bersama' }
+  ];
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-2">
+      <Glass className="p-5 sm:p-6">
+        <CardHeader icon={BedDouble} gradient="from-violet-400 to-purple-600" title="Checklist Kamar & Makan" subtitle="Doa malam, pendampingan makan, dan Penuntutan 21.30–22.30." />
+        <div className="mt-4 space-y-3">
+          {nights.map((d) => (
+            <Inset key={d.key} className="p-3">
+              <div className="mb-1 px-2 text-sm font-extrabold uppercase tracking-wider text-violet-600 dark:text-violet-300">{d.title}</div>
+              {items.map((it) => (
+                <CheckRow key={it.field} checked={Boolean(personal.roomCare[d.key]?.[it.field])} onToggle={() => update(`roomCare.${d.key}.${it.field}`, (v) => !v)}>
+                  {it.label}
+                </CheckRow>
+              ))}
+            </Inset>
+          ))}
+        </div>
+      </Glass>
+
+      <Glass className="p-5 sm:p-6">
+        <CardHeader icon={HeartHandshake} gradient="from-pink-500 to-rose-600" title="Log Pendampingan Pemuda (Tim)" subtitle="Dibagikan live ke tim untuk tindak lanjut & doa bersama." />
+        <form
+          className="mt-4 space-y-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!name.trim()) return;
+            const id = uid('lg').replace(/[^A-Za-z0-9_-]/g, '');
+            store.commitLog(id, { name: name.trim().slice(0, 80), info: info.trim().slice(0, 200) || 'Pemuda / Semester Akhir' }, `Menambah log pendampingan: ${name.trim()}`);
+            setName('');
+            setInfo('');
+            toast('Log pendampingan dibagikan ke tim.');
+          }}
+        >
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama pemuda..." />
+            <TextInput value={info} onChange={(e) => setInfo(e.target.value)} placeholder="Lokalitas / Sem. Akhir / Beban..." />
+          </div>
+          <Btn type="submit" className="w-full" icon={Plus}>
+            Tambah ke Log Pendampingan
+          </Btn>
+        </form>
+        <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
+          {logs.length === 0 && <EmptyState>Belum ada catatan. Catat saat makan bersama atau di FTT Corner!</EmptyState>}
+          {logs.map((l) => (
+            <Inset key={l.id} className="flex items-center justify-between gap-2 p-3">
+              <div className="min-w-0">
+                <div className="text-[15px] font-bold text-slate-900 dark:text-white">{l.name}</div>
+                <div className="text-sm text-slate-500 dark:text-slate-400">{l.info}</div>
+                <div className="mt-0.5 text-xs text-slate-400">
+                  oleh {l.by || '—'} • {relativeTime(l.at)}
+                </div>
+              </div>
+              {(isAdmin || l.byKey === myKey) && (
+                <IconBtn icon={Trash2} label="Hapus log" tone="danger" onClick={() => store.commitLog(l.id, null, `Menghapus log pendampingan: ${l.name}`)} />
+              )}
+            </Inset>
+          ))}
+        </div>
+      </Glass>
+    </div>
+  );
+}
