@@ -6,6 +6,8 @@ import { useApp } from '../context.js';
 import { Glass, GradIcon, Btn, CardHeader, TextInput, Select, Field, Pill, Inset, EmptyState } from '../components/ui.jsx';
 import { countdownTo, cx, relativeTime, uid } from '../lib/utils.js';
 import { ROLE_LABELS } from '../../shared/permissions.js';
+import ActivityFeed from '../components/ActivityFeed.jsx';
+import { countOnline } from './MembersView.jsx';
 
 function Countdown({ event, personal, update }) {
   const [now, setNow] = useState(Date.now());
@@ -64,10 +66,7 @@ export default function HomeView() {
     { icon: Backpack, gradient: 'from-pink-500 to-rose-600', title: 'Cek Tas & Bus', sub: `${metrics.packedCount}/${metrics.totalPack} barang siap`, badge: `${metrics.packingPct}%`, onClick: () => go('prep', 'packing') }
   ];
 
-  const onlineCount = useMemo(
-    () => Object.values(shared.presence).filter((p) => p && Date.now() - (p.lastSeen || 0) < 5 * 60_000).length,
-    [shared.presence]
-  );
+  const onlineCount = useMemo(() => countOnline(shared.presence), [shared.presence]);
   const next = metrics.nextAgenda;
   const nextStatus = next ? personal.scheduleStatus[next.id] : null;
 
@@ -84,7 +83,11 @@ export default function HomeView() {
                 <Sparkles className="h-3.5 w-3.5" /> {event.appName}
               </Pill>
               <Pill className="bg-emerald-300/25 text-emerald-50">Kesiapan Total: {metrics.overallReadiness}%</Pill>
-              {onlineCount > 0 && <Pill className="bg-white/15 text-white">● {onlineCount} anggota online</Pill>}
+              {onlineCount > 0 && (
+                <button onClick={() => go('team')} className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-extrabold text-white transition hover:bg-white/25">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> {onlineCount} anggota online
+                </button>
+              )}
             </div>
             <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl xl:text-5xl">{event.title}</h1>
             <p className="text-base text-white/85 sm:text-lg">{event.subtitle}</p>
@@ -95,7 +98,7 @@ export default function HomeView() {
           <div className="relative z-10 mt-6 flex items-start gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-[15px] leading-relaxed backdrop-blur-md">
             <Flame className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" />
             <span>
-              <strong>Kompas Hati:</strong> {event.heartNote}
+              <strong>Visi Pelayanan:</strong> {event.heartNote}
             </span>
           </div>
         )}
@@ -271,20 +274,8 @@ export default function HomeView() {
             </Btn>
           }
         />
-        <div className="mt-4 grid gap-2.5 md:grid-cols-2">
-          {shared.activity.length === 0 && <EmptyState>Belum ada aktivitas. Perubahan tim akan muncul di sini secara live.</EmptyState>}
-          {shared.activity.slice(0, 6).map((log) => (
-            <Inset key={log.id} className="flex items-start justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">{log.user}</span>
-                  <Pill className="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">{ROLE_LABELS[log.roleId] || log.roleId}</Pill>
-                </div>
-                <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{log.action}</div>
-              </div>
-              <span className="shrink-0 text-xs font-semibold text-slate-400">{relativeTime(log.at)}</span>
-            </Inset>
-          ))}
+        <div className="mt-4">
+          <ActivityFeed initial={6} step={12} columns />
         </div>
       </Glass>
     </div>

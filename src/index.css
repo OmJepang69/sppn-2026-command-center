@@ -44,3 +44,17 @@
     backdrop-filter: none !important;
   }
 }
+
+/* Modal: tinggi mengikuti layar yang benar-benar terlihat (address bar HP/tablet tidak ikut dihitung) */
+@layer components {
+  .modal-box {
+    max-height: 92vh;
+    max-height: 92dvh;
+  }
+  @media (min-width: 640px) {
+    .modal-box {
+      max-height: calc(100vh - 2rem);
+      max-height: calc(100dvh - 2rem);
+    }
+  }
+}

@@ -26,6 +26,7 @@ export const DB_URL = String(process.env.FIREBASE_DB_URL || DEFAULT_DB_URL).trim
 export const ROOM = String(process.env.SPPN_ROOM || 'SPPN2026').replace(/[^A-Za-z0-9_-]/g, '') || 'SPPN2026';
 export const STATE_PATH = `sppn_v3/${ROOM}/state`;
 const SECURE_PATH = `sppn_v3_secure/${ROOM}`;
+const RL_PATH = `sppn_v3_rl/${ROOM}`;
 
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILS = 8;
@@ -230,7 +231,27 @@ export async function loadSecure() {
     await fbPatch(SECURE_PATH, secure);
   }
   secure.versions = secure.versions || {};
+  secure.revoked = secure.revoked && typeof secure.revoked === 'object' ? secure.revoked : {};
+  if (secure.rl) {
+    // bersihkan data rate-limit versi lama yang dulu disimpan di node ini
+    delete secure.rl;
+    fbPatch(SECURE_PATH, { rl: null }).catch(() => {});
+  }
   return secure;
+}
+
+// Koordinator menghapus anggota: sesi anggota tsb. yang terbit sebelum saat ini dicabut
+export async function revokeMember(memberKey) {
+  await fbPatch(SECURE_PATH, { [`revoked/${memberKey}`]: Date.now() });
+}
+
+// Bersihkan catatan pencabutan yang sudah lebih lama dari masa berlaku token
+export async function pruneRevoked(secure) {
+  const patch = {};
+  for (const [k, t] of Object.entries(secure?.revoked || {})) {
+    if (!t || Date.now() - t > SESSION_TTL_MS) patch[`revoked/${k}`] = null;
+  }
+  if (Object.keys(patch).length) await fbPatch(SECURE_PATH, patch);
 }
 
 export function publicRoleModes(secure) {
@@ -271,23 +292,23 @@ function rlKey(ip, roleId) {
 }
 
 export async function checkLoginRate(ip, roleId) {
-  const rec = await fbGet(`${SECURE_PATH}/rl/${rlKey(ip, roleId)}`);
+  const rec = await fbGet(`${RL_PATH}/${rlKey(ip, roleId)}`);
   if (rec && rec.t && Date.now() - rec.t < LOGIN_WINDOW_MS && rec.c >= LOGIN_MAX_FAILS) {
     const waitMin = Math.ceil((LOGIN_WINDOW_MS - (Date.now() - rec.t)) / 60000);
-    return { blocked: true, waitMin };
+    return { blocked: true, waitMin, hasRecord: true };
   }
-  return { blocked: false };
+  return { blocked: false, hasRecord: Boolean(rec) };
 }
 
 export async function recordLoginFailure(ip, roleId) {
   const key = rlKey(ip, roleId);
-  const rec = await fbGet(`${SECURE_PATH}/rl/${key}`);
+  const rec = await fbGet(`${RL_PATH}/${key}`);
   const fresh = !rec || !rec.t || Date.now() - rec.t >= LOGIN_WINDOW_MS;
-  await fbPut(`${SECURE_PATH}/rl/${key}`, { c: fresh ? 1 : (rec.c || 0) + 1, t: fresh ? Date.now() : rec.t });
+  await fbPut(`${RL_PATH}/${key}`, { c: fresh ? 1 : (rec.c || 0) + 1, t: fresh ? Date.now() : rec.t });
 }
 
 export async function clearLoginFailures(ip, roleId) {
-  await fbPut(`${SECURE_PATH}/rl/${rlKey(ip, roleId)}`, null);
+  await fbPut(`${RL_PATH}/${rlKey(ip, roleId)}`, null);
 }
 
 export function checkPin(secure, roleId, pin) {
@@ -346,6 +367,11 @@ export async function requireSession(req, res) {
   const mode = secure.pins?.[payload.r]?.mode;
   if (payload.v !== currentVersion || mode === 'locked') {
     send(res, 401, { error: 'PIN peran telah diganti Koordinator. Silakan login ulang.' });
+    return null;
+  }
+  const revokedAt = Number(secure.revoked?.[payload.mk]) || 0;
+  if (revokedAt && payload.iat <= revokedAt) {
+    send(res, 401, { error: 'Anda telah dikeluarkan dari daftar anggota oleh Koordinator.' });
     return null;
   }
   return { session: payload, secure };

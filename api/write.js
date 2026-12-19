@@ -16,12 +16,15 @@ import {
   sanitizeValue,
   validateSection,
   isSafeKey,
-  newId
+  newId,
+  revokeMember,
+  pruneRevoked
 } from './_lib/core.js';
 
 const MAX_OPS = 25;
 const ACTIVITY_KEEP = 80;
-const PRESENCE_TTL_MS = 24 * 60 * 60 * 1000;
+// Anggota terdaftar tetap tampil 30 hari sejak terakhir aktif (atau sampai dihapus Koordinator)
+const PRESENCE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 // Batas laju sederhana per anggota (per instance; cukup untuk mencegah spam tak sengaja)
 const recent = new Map();
@@ -37,8 +40,9 @@ function fail(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-async function housekeeping() {
+async function housekeeping(secure) {
   try {
+    await pruneRevoked(secure);
     const keys = await fbGet(`${STATE_PATH}/activity`, 'shallow=true');
     const list = Object.keys(keys || {}).sort();
     const patch = {};
@@ -60,7 +64,8 @@ export default async function handler(req, res) {
   try {
     const ctx = await requireSession(req, res);
     if (!ctx) return;
-    const { session } = ctx;
+    const { session, secure } = ctx;
+    const isAdmin = session.r === 'koordinator';
     if (rateLimited(session.mk)) return send(res, 429, { error: 'Terlalu banyak perubahan dalam 1 menit. Tunggu sebentar.' });
 
     const body = await readJsonBody(req);
@@ -71,9 +76,19 @@ export default async function handler(req, res) {
     const now = Date.now();
     const patch = {};
     let customMenusCache;
+    let clearActivity = false;
+    const revokes = [];
 
     for (const op of ops) {
       const path = String(op?.path || '');
+
+      // 0) Koordinator membersihkan seluruh log aktivitas
+      if (path === 'activity') {
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat membersihkan log aktivitas.');
+        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.');
+        clearActivity = true;
+        continue;
+      }
 
       // 1) Bagian utama (event, schedule, ministry/*, hymnsPpt, dll.)
       if (SECTION_KEYS.includes(path)) {
@@ -133,30 +148,51 @@ export default async function handler(req, res) {
         continue;
       }
 
-      // 4) Kehadiran (presence) — hanya untuk diri sendiri
+      // 4) Kehadiran (presence) — hanya untuk diri sendiri. value false = keluar (logout)
       if (root === 'presence') {
         if (key !== session.mk) throw fail(403, 'Presence hanya untuk sesi sendiri.');
-        patch[`presence/${key}`] = { name: session.n, roleId: session.r, lastSeen: now };
+        patch[`presence/${key}`] = { name: session.n, roleId: session.r, lastSeen: now, ...(op.value === false ? { offline: true } : {}) };
+        continue;
+      }
+
+      // 5) Hapus satu log aktivitas (Koordinator)
+      if (root === 'activity') {
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus log aktivitas.');
+        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.');
+        patch[`activity/${key}`] = null;
+        continue;
+      }
+
+      // 6) Hapus anggota terdaftar (Koordinator) + cabut sesinya
+      if (root === 'members') {
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus anggota.');
+        if (op.value !== null) throw fail(400, 'Anggota hanya dapat dihapus.');
+        if (key === session.mk) throw fail(400, 'Anda tidak dapat menghapus diri sendiri.');
+        patch[`presence/${key}`] = null;
+        revokes.push(key);
         continue;
       }
 
       throw fail(400, `Path "${path}" tidak dikenal.`);
     }
 
+    let noteEntry = null;
     if (typeof body.note === 'string' && body.note.trim()) {
-      const id = newId();
-      patch[`activity/${id}`] = {
-        id,
-        at: now,
-        user: session.n,
-        roleId: session.r,
-        action: body.note.trim().slice(0, 240)
-      };
+      noteEntry = { id: newId(), at: now, user: session.n, roleId: session.r, action: body.note.trim().slice(0, 240) };
+    }
+    if (clearActivity) {
+      // Firebase menolak path induk & turunan dalam satu update: ganti seluruh node sekaligus
+      for (const k of Object.keys(patch)) if (k.startsWith('activity/')) delete patch[k];
+      patch.activity = noteEntry ? { [noteEntry.id]: noteEntry } : null;
+    } else if (noteEntry) {
+      patch[`activity/${noteEntry.id}`] = noteEntry;
     }
     patch['meta/updatedAt'] = now;
 
+    // Cabut sesi dulu, baru hapus dari daftar (agar heartbeat anggota tsb. tidak menambahkannya lagi)
+    for (const mk of revokes) await revokeMember(mk);
     await fbPatch(STATE_PATH, patch);
-    if (Math.random() < 0.12) await housekeeping();
+    if (Math.random() < 0.12) await housekeeping(secure);
     return send(res, 200, { ok: true, at: now });
   } catch (err) {
     return send(res, err.status || 500, { error: err.status ? err.message : 'Server gagal menyimpan perubahan.' });

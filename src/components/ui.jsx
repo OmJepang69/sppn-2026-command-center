@@ -257,26 +257,26 @@ export function Modal({ open, onClose, title, icon, gradient, size = 'md', child
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-2xl', lg: 'max-w-4xl', xl: 'max-w-6xl' };
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
+    <div className="modal-overlay fixed inset-0 z-[70] flex items-end justify-center overflow-y-auto overscroll-contain bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose?.()}>
       <div
         ref={ref}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         className={cx(
-          'flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-white/60 bg-white/90 shadow-2xl outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/95 sm:rounded-3xl',
+          'modal-box flex w-full flex-col overflow-hidden rounded-t-3xl border border-white/60 bg-white/90 shadow-2xl outline-none backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/95 sm:rounded-3xl',
           widths[size]
         )}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 px-5 py-4 dark:border-white/10">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/70 px-5 py-4 dark:border-white/10">
           <div className="flex min-w-0 items-center gap-3">
             {icon && <GradIcon icon={icon} gradient={gradient} size="sm" />}
             <h3 className="truncate text-lg font-extrabold text-slate-900 dark:text-white">{title}</h3>
           </div>
           <IconBtn icon={X} label="Tutup" tone="plain" onClick={onClose} />
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200/70 px-5 py-4 dark:border-white/10">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+        {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200/70 px-5 py-4 dark:border-white/10">{footer}</div>}
       </div>
     </div>
   );

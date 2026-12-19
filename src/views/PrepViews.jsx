@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import {
   Backpack, Shirt, Sparkles, BookOpen, Award, ShieldAlert, AlertTriangle, Check, Plus, Trash2, Bus, ExternalLink, MapPin, Copy, Phone,
-  MessageCircle, ChevronDown, ChevronUp, ScrollText, Save, Package, Tags
+  MessageCircle, ChevronDown, ChevronUp, ScrollText, Save, Package, Tags, Clock, CheckCircle2, Info, Utensils, BedDouble, ShieldCheck,
+  Users, Church, ChevronsUpDown, Lightbulb, Bath
 } from 'lucide-react';
+import RichText, { stripBullet } from '../components/RichText.jsx';
 import { useApp } from '../context.js';
 import {
   Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, CheckRow, EditToggle, ListEditor, StringListEditor, Progress, EmptyState, CommitInput
@@ -289,6 +291,14 @@ const TONES = {
   violet: 'text-violet-600 dark:text-violet-400'
 };
 
+const KLOTER_TONES = {
+  amber: { box: 'border-amber-300/50 from-amber-500/10 to-orange-500/5', icon: 'from-amber-400 to-orange-600', ring: 'ring-amber-400/60' },
+  sky: { box: 'border-sky-300/50 from-sky-500/10 to-blue-500/5', icon: 'from-sky-400 to-blue-600', ring: 'ring-sky-400/60' },
+  emerald: { box: 'border-emerald-300/50 from-emerald-500/10 to-teal-500/5', icon: 'from-emerald-400 to-teal-600', ring: 'ring-emerald-400/60' },
+  rose: { box: 'border-rose-300/50 from-rose-500/10 to-pink-500/5', icon: 'from-rose-500 to-pink-600', ring: 'ring-rose-400/60' },
+  violet: { box: 'border-violet-300/50 from-violet-500/10 to-purple-500/5', icon: 'from-violet-500 to-purple-600', ring: 'ring-violet-400/60' }
+};
+
 export function TransportView() {
   const { shared, store, toast } = useApp();
   const bus = useCardDraft(shared.transport);
@@ -356,17 +366,46 @@ export function TransportView() {
                 {transport.busLinkLabel || 'Buka Link Bus'} <ExternalLink className="h-4 w-4" />
               </a>
             )}
-            {transport.kloters.map((k) => (
-              <Inset key={k.id} className="p-4">
-                <div className={cx('text-sm font-black', TONES[k.tone] || TONES.sky)}>{k.title}</div>
-                <ul className="mt-1.5 space-y-1 text-[15px] text-slate-600 dark:text-slate-300">
-                  {k.lines.map((l, i) => (
-                    <li key={i}>• {l}</li>
-                  ))}
-                </ul>
-              </Inset>
-            ))}
-            {transport.note && <div className="rounded-2xl border border-rose-400/40 bg-rose-500/10 p-3.5 text-[15px] text-rose-800 dark:text-rose-200">{transport.note}</div>}
+            {transport.kloters.map((k) => {
+              const tone = KLOTER_TONES[k.tone] || KLOTER_TONES.sky;
+              return (
+                <div key={k.id} className={cx('overflow-hidden rounded-2xl border bg-gradient-to-br', tone.box)}>
+                  <div className="flex items-center gap-3 px-4 pt-4">
+                    <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow', tone.icon)}>
+                      <Bus className="h-5 w-5" />
+                    </span>
+                    <div className={cx('text-[15px] font-black leading-snug', TONES[k.tone] || TONES.sky)}>{k.title}</div>
+                  </div>
+                  <ol className="relative mx-4 mb-4 mt-3 space-y-2.5 border-l-2 border-dashed border-slate-300/70 pl-5 dark:border-white/15">
+                    {k.lines.map((l, i) => {
+                      const hasTime = /\d{1,2}[.:]\d{2}/.test(l);
+                      const Icon = hasTime ? Clock : CheckCircle2;
+                      return (
+                        <li key={i} className="relative text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">
+                          <span className={cx('absolute -left-[31px] top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white shadow ring-2 dark:bg-slate-900', tone.ring)}>
+                            <Icon className={cx('h-3 w-3', TONES[k.tone] || TONES.sky)} />
+                          </span>
+                          <RichText text={stripBullet(l)} />
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              );
+            })}
+            {transport.note && (
+              <div className="flex gap-3 rounded-2xl border border-rose-400/40 bg-gradient-to-br from-rose-500/10 to-orange-500/5 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow">
+                  <AlertTriangle className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-black uppercase tracking-wider text-rose-600 dark:text-rose-300">Catatan Penting</div>
+                  <p className="mt-0.5 text-[15px] leading-relaxed text-rose-900 dark:text-rose-100">
+                    <RichText text={transport.note} />
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Glass>
@@ -461,31 +500,63 @@ export function TransportView() {
   );
 }
 
+function contactStyle(c, i) {
+  const r = String(c.role || '').toLowerCase();
+  if (r.includes('saudari')) return 'from-pink-400 to-rose-600';
+  if (r.includes('saudara')) return 'from-sky-400 to-blue-600';
+  return ['from-violet-400 to-purple-600', 'from-emerald-400 to-teal-600', 'from-amber-400 to-orange-600'][i % 3];
+}
+
+function contactInitials(name) {
+  const parts = String(name || '?').replace(/^(sdra?|sdri)\.?\s+/i, '').trim().split(/\s+/);
+  return ((parts[0]?.[0] || '?') + (parts[1]?.[0] || '')).toUpperCase();
+}
+
+// Daftar kontak bergaya kartu baris — tetap rapi di kolom sempit (tablet/HP)
 export function ContactGrid({ contacts }) {
   if (!contacts.length) return <EmptyState>Belum ada kontak darurat.</EmptyState>;
   return (
-    <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-      {contacts.map((c) => (
-        <Inset key={c.id} className="flex items-center justify-between gap-2 p-3">
-          <div className="min-w-0">
-            <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">{c.name}</div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">
-              {c.phone} • {c.role}
+    <div className="mt-4 space-y-2.5">
+      {contacts.map((c, i) => (
+        <div
+          key={c.id}
+          className="flex items-center gap-3 rounded-2xl border border-slate-200/70 bg-white/70 p-3 shadow-sm transition hover:shadow-md dark:border-white/10 dark:bg-white/5 sm:gap-3.5 sm:p-3.5"
+        >
+          <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-base font-black text-white shadow-lg', contactStyle(c, i))}>
+            {contactInitials(c.name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-base font-extrabold text-slate-900 dark:text-white">{c.name}</div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              {c.phone && <span className="whitespace-nowrap text-sm font-bold tabular-nums tracking-wide text-slate-600 dark:text-slate-300">{c.phone}</span>}
+              {c.role && <span className="whitespace-nowrap rounded-full bg-slate-500/10 px-2 py-0.5 text-xs font-bold text-slate-500 dark:text-slate-400">{c.role}</span>}
             </div>
           </div>
-          <div className="flex shrink-0 gap-1.5">
+          <div className="flex shrink-0 gap-2">
             {c.phone && (
-              <a href={telHref(c.phone)} aria-label={`Telepon ${c.name}`} className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-600 dark:text-sky-300">
+              <a
+                href={telHref(c.phone)}
+                aria-label={`Telepon ${c.name}`}
+                title="Telepon"
+                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-lg shadow-sky-500/20 transition hover:brightness-110 active:scale-95"
+              >
                 <Phone className="h-5 w-5" />
               </a>
             )}
             {c.wa && (
-              <a href={`https://wa.me/${waDigits(c.wa)}`} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${c.name}`} className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">
+              <a
+                href={`https://wa.me/${waDigits(c.wa)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`WhatsApp ${c.name}`}
+                title="WhatsApp"
+                className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-green-600 text-white shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-95"
+              >
                 <MessageCircle className="h-5 w-5" />
               </a>
             )}
           </div>
-        </Inset>
+        </div>
       ))}
     </div>
   );
@@ -494,10 +565,27 @@ export function ContactGrid({ contacts }) {
 // ============================================================================
 // TATA TERTIB
 // ============================================================================
+const RULE_STYLES = [
+  { match: /umum/i, icon: ShieldCheck, gradient: 'from-indigo-500 to-blue-600', box: 'border-indigo-300/50 from-indigo-500/10 to-blue-500/5', text: 'text-indigo-600 dark:text-indigo-300', chip: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300' },
+  { match: /sidang|berita|ibadah/i, icon: Church, gradient: 'from-violet-500 to-fuchsia-600', box: 'border-violet-300/50 from-violet-500/10 to-fuchsia-500/5', text: 'text-violet-600 dark:text-violet-300', chip: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
+  { match: /makan/i, icon: Utensils, gradient: 'from-amber-400 to-orange-600', box: 'border-amber-300/50 from-amber-500/10 to-orange-500/5', text: 'text-amber-600 dark:text-amber-300', chip: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
+  { match: /toilet|mandi|wc/i, icon: Bath, gradient: 'from-cyan-400 to-teal-600', box: 'border-cyan-300/50 from-cyan-500/10 to-teal-500/5', text: 'text-cyan-600 dark:text-cyan-300', chip: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300' },
+  { match: /kamar|tidur|penginapan|asrama/i, icon: BedDouble, gradient: 'from-sky-400 to-cyan-600', box: 'border-sky-300/50 from-sky-500/10 to-cyan-500/5', text: 'text-sky-600 dark:text-sky-300', chip: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  { match: /pakaian|busana|berpakaian/i, icon: Shirt, gradient: 'from-pink-400 to-rose-600', box: 'border-pink-300/50 from-pink-500/10 to-rose-500/5', text: 'text-pink-600 dark:text-pink-300', chip: 'bg-pink-500/15 text-pink-700 dark:text-pink-300' },
+  { match: /pergaulan|saudara|lawan jenis|sosial/i, icon: Users, gradient: 'from-emerald-400 to-teal-600', box: 'border-emerald-300/50 from-emerald-500/10 to-teal-500/5', text: 'text-emerald-600 dark:text-emerald-300', chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' }
+];
+const RULE_FALLBACK = { icon: Info, gradient: 'from-slate-500 to-slate-700', box: 'border-slate-300/50 from-slate-500/10 to-slate-500/5', text: 'text-slate-600 dark:text-slate-300', chip: 'bg-slate-500/15 text-slate-700 dark:text-slate-300' };
+
+function ruleStyle(title, idx) {
+  return RULE_STYLES.find((r) => r.match.test(title)) || RULE_STYLES[idx % RULE_STYLES.length] || RULE_FALLBACK;
+}
+
 export function RulesView() {
   const { shared, store } = useApp();
   const [open, setOpen] = useState(shared.rules[0]?.id || null);
+  const [openAll, setOpenAll] = useState(false);
   const ed = useCardDraft(shared.rules);
+  const totalPoints = shared.rules.reduce((n, r) => n + r.items.length, 0);
 
   return (
     <Glass className="p-5 sm:p-6">
@@ -533,28 +621,73 @@ export function RulesView() {
           </Btn>
         </div>
       ) : (
-        <div className="mt-4 space-y-2.5">
-          {shared.rules.map((sec) => {
-            const isOpen = open === sec.id;
+        <div className="mt-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+              <span className="rounded-full bg-indigo-500/10 px-2.5 py-1 text-indigo-700 dark:text-indigo-300">{totalPoints} poin peraturan</span>
+              <span className="rounded-full bg-rose-500/10 px-2.5 py-1 text-rose-700 dark:text-rose-300">Merah = larangan</span>
+              <span className="rounded-full bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300">Biru = waktu</span>
+            </div>
+            <Btn size="sm" variant="ghost" icon={ChevronsUpDown} onClick={() => setOpenAll((v) => !v)}>
+              {openAll ? 'Tutup Semua' : 'Buka Semua'}
+            </Btn>
+          </div>
+          {shared.rules.map((sec, idx) => {
+            const isOpen = openAll || open === sec.id;
+            const st = ruleStyle(sec.title, idx);
+            const Icon = st.icon;
+            const m = /^([A-Z])[.)]\s*(.*)$/.exec(sec.title);
+            const letter = m ? m[1] : String(idx + 1);
+            const title = m ? m[2] : sec.title;
             return (
-              <Inset key={sec.id} className="overflow-hidden">
-                <button onClick={() => setOpen(isOpen ? null : sec.id)} className="flex min-h-14 w-full items-center justify-between gap-2 px-4 py-3 text-left text-base font-extrabold text-slate-900 dark:text-white">
-                  <span>{sec.title}</span>
-                  <span className="flex items-center gap-2">
-                    <Pill className="bg-slate-500/10 text-slate-500">{sec.items.length}</Pill>
-                    {isOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+              <div
+                key={sec.id}
+                className={cx(
+                  'overflow-hidden rounded-3xl border transition',
+                  isOpen ? cx('bg-gradient-to-br shadow-lg', st.box) : 'border-slate-200/70 bg-white/60 hover:bg-white/90 dark:border-white/10 dark:bg-white/5'
+                )}
+              >
+                <button
+                  onClick={() => {
+                    setOpenAll(false);
+                    setOpen(isOpen && !openAll ? null : sec.id);
+                  }}
+                  aria-expanded={isOpen}
+                  className="flex min-h-16 w-full items-center gap-3.5 px-4 py-3 text-left sm:px-5"
+                >
+                  <span className={cx('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg', st.gradient)}>
+                    <Icon className="h-6 w-6" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cx('block text-xs font-black uppercase tracking-wider', st.text)}>Bagian {letter}</span>
+                    <span className="block text-base font-extrabold leading-snug text-slate-900 dark:text-white sm:text-lg">{title}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className={cx('rounded-full px-2.5 py-1 text-xs font-black', st.chip)}>{sec.items.length} poin</span>
+                    {isOpen ? <ChevronUp className="h-5 w-5 text-slate-500" /> : <ChevronDown className="h-5 w-5 text-slate-500" />}
                   </span>
                 </button>
                 {isOpen && (
-                  <ol className="list-decimal space-y-2 px-9 pb-4 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+                  <ol className="space-y-2 px-3 pb-4 sm:px-5">
                     {sec.items.map((it, i) => (
-                      <li key={i}>{it}</li>
+                      <li key={i} className="flex items-start gap-3 rounded-2xl bg-white/80 p-3 shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900/50 dark:ring-white/5 sm:p-3.5">
+                        <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-black text-white shadow', st.gradient)}>
+                          {i + 1}
+                        </span>
+                        <span className="min-w-0 pt-1 text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">
+                          <RichText text={stripBullet(it)} />
+                        </span>
+                      </li>
                     ))}
                   </ol>
                 )}
-              </Inset>
+              </div>
             );
           })}
+          <div className="flex items-start gap-3 rounded-2xl bg-amber-500/10 p-4 text-sm leading-relaxed text-amber-900 dark:text-amber-100">
+            <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+            <span>Tata tertib ini berlaku untuk seluruh peserta selama SPPN. Bila ragu, tanyakan kepada panitia atau pendamping kamar.</span>
+          </div>
         </div>
       )}
     </Glass>

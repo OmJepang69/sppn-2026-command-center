@@ -8,7 +8,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import {
   LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, ListChecks, Bus, ScrollText, Search, Sun, Moon,
   LogOut, Wand2, PanelLeftClose, PanelLeftOpen, Menu, X, Plus, Radio, Wifi, WifiOff, CloudOff, Loader2, Phone, Megaphone, Clock, RefreshCw,
-  Activity, ChevronRight
+  Activity, ChevronRight, Radar
 } from 'lucide-react';
 import { AppContext } from './context.js';
 import { useTeamStore } from './hooks/useTeamStore.js';
@@ -25,6 +25,8 @@ import { ScheduleView, TimerView, RoomView } from './views/FlowViews.jsx';
 import FttiView from './views/FttiView.jsx';
 import { PackingView, TransportView, RulesView, ContactGrid } from './views/PrepViews.jsx';
 import CustomMenuView from './views/CustomMenuView.jsx';
+import MembersView, { countOnline } from './views/MembersView.jsx';
+import ActivityFeed, { useTick } from './components/ActivityFeed.jsx';
 import LoginScreen from './views/LoginScreen.jsx';
 
 const PptView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.PptView })));
@@ -47,6 +49,7 @@ const BASE_NAV = [
     ]
   },
   { id: 'ftti', label: 'Tim FTTI', short: 'FTTI', icon: Users, gradient: 'from-emerald-400 to-teal-600' },
+  { id: 'team', label: 'Anggota Live', short: 'Anggota', icon: Radar, gradient: 'from-lime-400 to-emerald-600', noBar: true },
   {
     id: 'ppt',
     label: 'PPT & Berita',
@@ -188,8 +191,17 @@ function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClo
                 collapsed && 'justify-center px-0'
               )}
             >
-              <GradIcon icon={Icon} gradient={item.gradient} size="sm" className={cx(!active && 'opacity-85 group-hover:opacity-100')} />
+              <span className="relative shrink-0">
+                <GradIcon icon={Icon} gradient={item.gradient} size="sm" className={cx(!active && 'opacity-85 group-hover:opacity-100')} />
+                {collapsed && item.badge ? <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-500 px-1 text-[11px] font-black text-white ring-2 ring-white dark:ring-slate-900">{item.badge}</span> : null}
+              </span>
               {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+              {!collapsed && item.badge ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  {item.badge}
+                </span>
+              ) : null}
               {!collapsed && item.subs && <ChevronRight className={cx('h-4 w-4 shrink-0 transition', active && 'rotate-90')} />}
             </button>
             {!collapsed && active && item.subs && (
@@ -317,15 +329,10 @@ function SearchModal({ open, onClose, shared, go, openHymn, openBerita }) {
 }
 
 // ---------------- Pusat sinkron & aktivitas ----------------
-function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin }) {
-  const [tick, setTick] = useState(Date.now());
-  useEffect(() => {
-    if (!open) return undefined;
-    const t = setInterval(() => setTick(Date.now()), 20_000);
-    return () => clearInterval(t);
-  }, [open]);
+function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, go }) {
+  const tick = useTick(20_000);
   const members = Object.entries(shared.presence)
-    .filter(([, p]) => p && tick - (p.lastSeen || 0) < 5 * 60_000)
+    .filter(([, p]) => p && !p.offline && tick - (p.lastSeen || 0) < 5 * 60_000)
     .sort((a, b) => (b[1].lastSeen || 0) - (a[1].lastSeen || 0));
   const statusText = {
     live: 'Terhubung live (streaming < 1 detik)',
@@ -374,34 +381,34 @@ function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin })
             )}
           </div>
         </Inset>
-        <Inset className="p-4">
-          <div className="text-sm font-bold text-slate-500 dark:text-slate-400">Anggota Online</div>
-          <div className="mt-2 space-y-1.5">
+        <Inset className="flex flex-col p-4">
+          <div className="text-sm font-bold text-slate-500 dark:text-slate-400">Online Sekarang ({members.length})</div>
+          <div className="mt-2 flex-1 space-y-1.5">
             {members.length === 0 && <div className="text-sm text-slate-500">—</div>}
-            {members.map(([k, p]) => (
+            {members.slice(0, 6).map(([k, p]) => (
               <div key={k} className="flex items-center gap-2 text-sm">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-500" />
+                <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-emerald-500" />
                 <span className="truncate font-bold text-slate-800 dark:text-slate-100">{p.name}</span>
                 <span className="truncate text-xs text-slate-400">{ROLE_LABELS[p.roleId]}</span>
               </div>
             ))}
           </div>
+          <Btn
+            size="sm"
+            variant="ghost"
+            icon={Radar}
+            className="mt-3"
+            onClick={() => {
+              onClose();
+              go('team');
+            }}
+          >
+            Lihat Anggota Live
+          </Btn>
         </Inset>
       </div>
-      <div className="mt-5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Log Aktivitas Tim</div>
-      <div className="mt-2 space-y-2">
-        {shared.activity.length === 0 && <EmptyState>Belum ada aktivitas.</EmptyState>}
-        {shared.activity.map((log) => (
-          <Inset key={log.id} className="flex items-start justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">{log.user}</span>{' '}
-              <Pill className="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">{ROLE_LABELS[log.roleId] || log.roleId}</Pill>
-              <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">{log.action}</div>
-            </div>
-            <span className="shrink-0 text-xs font-semibold text-slate-400">{relativeTime(log.at, tick)}</span>
-          </Inset>
-        ))}
-      </div>
+      <div className="mb-2 mt-5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Log Aktivitas Tim</div>
+      <ActivityFeed initial={15} step={30} />
     </Modal>
   );
 }
@@ -494,13 +501,15 @@ export default function App() {
   const metrics = useMemo(() => computeMetrics(shared, personal), [shared, personal]);
   const role = TEAM_ROLES.find((r) => r.id === store.session?.roleId) || TEAM_ROLES[TEAM_ROLES.length - 1];
   const isAdmin = store.session?.roleId === 'koordinator';
+  const navTick = useTick(30_000);
+  const onlineCount = useMemo(() => countOnline(shared.presence, navTick), [shared.presence, navTick]);
 
   const nav = useMemo(
     () => [
-      ...BASE_NAV,
+      ...BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n)),
       ...shared.customMenus.map((m) => ({ id: `custom:${m.id}`, label: m.name, short: m.name, icon: iconByName(m.icon), gradient: gradientOf(m.color) }))
     ],
-    [shared.customMenus]
+    [shared.customMenus, onlineCount]
   );
   const currentNav = nav.find((n) => n.id === route.tab) || (route.tab === 'admin' ? null : nav[0]);
   const sub = currentNav?.subs ? route.sub || currentNav.subs[0].id : route.sub;
@@ -561,6 +570,7 @@ export default function App() {
   else if (route.tab.startsWith('custom:')) page = <CustomMenuView menuId={route.tab.slice(7)} />;
   else if (route.tab === 'flow') page = sub === 'timer' ? <TimerView /> : sub === 'room' ? <RoomView /> : <ScheduleView />;
   else if (route.tab === 'ftti') page = <FttiView />;
+  else if (route.tab === 'team') page = <MembersView />;
   else if (route.tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
   else if (route.tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
   else page = <HomeView />;
@@ -694,7 +704,7 @@ export default function App() {
           {/* NAVIGASI BAWAH HP */}
           <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/60 bg-white/80 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85 md:hidden">
             <div className="grid grid-cols-5 gap-1">
-              {BASE_NAV.map((t) => {
+              {BASE_NAV.filter((t) => !t.noBar).map((t) => {
                 const Icon = t.icon;
                 const active = route.tab === t.id;
                 return (
@@ -723,7 +733,7 @@ export default function App() {
         </div>
 
         <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} shared={shared} go={go} openHymn={openHymn} openBerita={openBerita} />
-        <SyncCenter open={syncOpen} onClose={() => setSyncOpen(false)} store={store} shared={shared} toast={toast} isAdmin={isAdmin} openAdmin={openAdmin} />
+        <SyncCenter open={syncOpen} onClose={() => setSyncOpen(false)} store={store} shared={shared} toast={toast} isAdmin={isAdmin} openAdmin={openAdmin} go={go} />
         <Modal open={emergencyOpen} onClose={() => setEmergencyOpen(false)} title="Kontak Darurat Panitia" icon={Phone} gradient="from-rose-500 to-red-600">
           <ContactGrid contacts={shared.contacts} />
         </Modal>

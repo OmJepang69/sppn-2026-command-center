@@ -64,6 +64,12 @@ function sectionWrapper(value, by) {
   return { v: value, at: Date.now(), by };
 }
 
+// Path tulis -> path di dokumen (untuk tampilan optimistis & mode lokal)
+function docPathFor(path) {
+  if (path.startsWith('members/')) return ['presence', path.slice(8)];
+  return splitPath(path);
+}
+
 function storedValueFor(path, value, session) {
   if (SECTION_KEYS.includes(path)) return sectionWrapper(value, session?.name || '');
   if (path.startsWith('shepherdingLogs/')) {
@@ -447,7 +453,16 @@ export function useTeamStore({ notify }) {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
           body: JSON.stringify({ ops: [{ path: `presence/${session.memberKey}`, value: true }] })
-        }).catch(() => {});
+        })
+          .then(async (res) => {
+            if (res.status !== 401) return;
+            const body = await res.json().catch(() => ({}));
+            pendingRef.current.clear();
+            notesRef.current = [];
+            setSession(null);
+            notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
+          })
+          .catch(() => {});
       } else if (mode === 'local') {
         writeLocalDoc(
           setIn(docRef.current, ['presence', session.memberKey], { name: session.name, roleId: session.roleId, lastSeen: Date.now() })
@@ -482,7 +497,7 @@ export function useTeamStore({ notify }) {
       }
       if (mode === 'local') {
         const now = Date.now();
-        let next = setIn(docRef.current, splitPath(path), storedValueFor(path, value, s));
+        let next = setIn(docRef.current, docPathFor(path), storedValueFor(path, value, s));
         if (note) {
           const id = `${now.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
           next = setIn(next, ['activity', id], { id, at: now, user: s.name, roleId: s.roleId, action: note });
@@ -529,7 +544,7 @@ export function useTeamStore({ notify }) {
     let view = doc;
     if (mode === 'secure') {
       for (const e of pendingRef.current.values()) {
-        view = setIn(view, splitPath(e.path), storedValueFor(e.path, e.value, sessionRef.current));
+        view = setIn(view, docPathFor(e.path), storedValueFor(e.path, e.value, sessionRef.current));
       }
     }
     return normalizeShared(view);
@@ -575,8 +590,42 @@ export function useTeamStore({ notify }) {
   );
 
   const logout = useCallback(() => {
+    const s = sessionRef.current;
+    // Tandai "keluar" di daftar anggota (tanpa menunggu jawaban server)
+    if (mode === 'secure' && s?.token && navigator.onLine) {
+      fetch('/api/write', {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        body: JSON.stringify({ ops: [{ path: `presence/${s.memberKey}`, value: false }] })
+      }).catch(() => {});
+    } else if (mode === 'local' && s) {
+      writeLocalDoc(setIn(docRef.current, ['presence', s.memberKey], { name: s.name, roleId: s.roleId, lastSeen: Date.now(), offline: true }));
+    }
     setSession(null);
-  }, []);
+  }, [mode, writeLocalDoc]);
+
+  // ---------- Moderasi (khusus Koordinator) ----------
+  const isAdminNow = () => sessionRef.current?.roleId === 'koordinator';
+  const deleteActivity = useCallback(
+    (id) => {
+      if (!isAdminNow()) return false;
+      return commitRaw(`activity/${id}`, null);
+    },
+    [commitRaw]
+  );
+  const clearActivity = useCallback(() => {
+    if (!isAdminNow()) return false;
+    for (const k of [...pendingRef.current.keys()]) if (k.startsWith('activity/')) pendingRef.current.delete(k);
+    return commitRaw('activity', null, 'Membersihkan seluruh log aktivitas tim.');
+  }, [commitRaw]);
+  const removeMember = useCallback(
+    (memberKey, name) => {
+      if (!isAdminNow() || memberKey === sessionRef.current?.memberKey) return false;
+      return commitRaw(`members/${memberKey}`, null, `Menghapus anggota ${name || memberKey} dari daftar tim.`);
+    },
+    [commitRaw]
+  );
 
   const setPins = useCallback(
     async (changes) => {
@@ -697,6 +746,9 @@ export function useTeamStore({ notify }) {
     commit,
     commitLog,
     commitCustomState,
+    deleteActivity,
+    clearActivity,
+    removeMember,
     canEdit,
     canEditMenu,
     setPins,

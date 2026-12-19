@@ -74,7 +74,7 @@ function EventTab() {
           <Field label="Sub-judul (lokasi & tanggal)" className="md:col-span-2">
             <TextInput value={draft.subtitle} maxLength={200} onChange={(e) => set('subtitle', e.target.value)} />
           </Field>
-          <Field label="Kompas Hati (kutipan di beranda)" className="md:col-span-2">
+          <Field label="Visi Pelayanan (kutipan di beranda)" className="md:col-span-2">
             <TextArea rows={2} value={draft.heartNote} onChange={(e) => set('heartNote', e.target.value)} />
           </Field>
         </div>

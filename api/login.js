@@ -25,12 +25,12 @@ export default async function handler(req, res) {
     if (name.length < 2) return send(res, 400, { error: 'Nama minimal 2 huruf.' });
 
     const ip = clientIp(req);
-    const rate = await checkLoginRate(ip, roleId);
+    // Dua pembacaan sekaligus agar login lebih cepat
+    const [rate, secure] = await Promise.all([checkLoginRate(ip, roleId), loadSecure()]);
     if (rate.blocked) {
       return send(res, 429, { error: `Terlalu banyak percobaan PIN salah. Coba lagi dalam ${rate.waitMin} menit.` });
     }
 
-    const secure = await loadSecure();
     const result = checkPin(secure, roleId, pin);
     if (!result.ok) {
       if (result.reason === 'locked') {
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
       await recordLoginFailure(ip, roleId);
       return send(res, 401, { error: `PIN ${ROLE_LABELS[roleId]} tidak sesuai.` });
     }
-    await clearLoginFailures(ip, roleId);
+    if (rate.hasRecord) await clearLoginFailures(ip, roleId);
     const { token, payload } = issueToken({ roleId, name, version: Number(secure.versions?.[roleId]) || 1 });
     return send(res, 200, { token, roleId, name, memberKey: payload.mk, exp: payload.exp });
   } catch (err) {
