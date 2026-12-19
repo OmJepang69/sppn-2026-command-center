@@ -6,6 +6,8 @@ import { TEAM_ROLES } from '../data/defaults.js';
 import { cx } from '../lib/utils.js';
 
 export default function LoginScreen({ store, event, theme }) {
+  // Dibuka dari QR Minat FTTI → arahkan sebagai Peserta
+  const [fromQr] = useState(() => /^#\/?ftti/.test(window.location.hash || ''));
   const [roleId, setRoleId] = useState('peserta');
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
@@ -55,6 +57,11 @@ export default function LoginScreen({ store, event, theme }) {
         </div>
 
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-8">
+          {fromQr && (
+            <div className="rounded-2xl border border-orange-400/40 bg-gradient-to-r from-amber-400/15 to-orange-500/10 px-4 py-3 text-[15px] leading-relaxed text-slate-800 dark:text-amber-100">
+              <b>Formulir Minat FTTI.</b> Pilih peran <b>Peserta / Pemuda</b>, isi nama, lalu masuk — Anda akan langsung diarahkan ke formulir dan e-card.
+            </div>
+          )}
           <div>
             <div className="mb-2.5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Pilih Peran</div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">

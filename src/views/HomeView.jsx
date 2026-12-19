@@ -9,7 +9,7 @@ import { ROLE_LABELS } from '../../shared/permissions.js';
 import ActivityFeed from '../components/ActivityFeed.jsx';
 import { countOnline } from './MembersView.jsx';
 
-function Countdown({ event, personal, update }) {
+export function Countdown({ event, personal, update }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000);
@@ -57,7 +57,6 @@ function Countdown({ event, personal, update }) {
 export default function HomeView() {
   const { shared, personal, update, metrics, theme, go, openHymn, openEmergency, openSync, store } = useApp();
   const { event } = shared;
-  const [newPrayer, setNewPrayer] = useState('');
 
   const quick = [
     { icon: Presentation, gradient: 'from-indigo-500 to-violet-600', title: 'PPT Kidung', sub: `${shared.hymnsPpt.length} deck siap tayang`, onClick: () => openHymn(shared.hymnsPpt[0]?.id) },
@@ -145,120 +144,8 @@ export default function HomeView() {
       )}
 
       <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-        {/* PROFIL */}
-        <Glass className="p-5 sm:p-6 lg:col-span-5">
-          <CardHeader icon={Compass} gradient="from-indigo-500 to-blue-600" title="Kartu Identitas Peserta" subtitle="Tersimpan di perangkat ini saja" />
-          <div className="mt-5 space-y-4">
-            <Field label="Nama Lengkap">
-              <TextInput value={personal.profile.name} placeholder={store.session?.name} onChange={(e) => update('profile.name', e.target.value)} />
-            </Field>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="Tim Sport Hall">
-                <Select value={personal.profile.sportHallTeam} onChange={(e) => update('profile.sportHallTeam', e.target.value)}>
-                  {event.sportHallTeams.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="No. Kamar">
-                <TextInput placeholder="cth: 204" value={personal.profile.roomNumber} onChange={(e) => update('profile.roomNumber', e.target.value)} />
-              </Field>
-              <Field label="No. Bus">
-                <TextInput placeholder="cth: Bus 3" value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <Btn variant="danger" icon={Phone} onClick={openEmergency}>
-                Kontak Darurat
-              </Btn>
-              {shared.transport.busLink ? (
-                <a
-                  href={shared.transport.busLink}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 text-[15px] font-bold text-white shadow-lg shadow-sky-500/20 hover:brightness-110"
-                >
-                  <Bus className="h-[18px] w-[18px]" /> Link Bus
-                </a>
-              ) : (
-                <Btn variant="sky" icon={Bus} onClick={() => go('prep', 'transport')}>
-                  Info Bus
-                </Btn>
-              )}
-            </div>
-          </div>
-        </Glass>
-
-        {/* BEBAN DOA */}
-        <Glass className="p-5 sm:p-6 lg:col-span-7">
-          <CardHeader
-            icon={Heart}
-            gradient="from-pink-500 to-rose-600"
-            title="Beban Doa Harian"
-            subtitle="Tandai setiap hari: Dipimpin oleh Roh & Iblis tidak ada tumpuan."
-            right={<Pill className="bg-rose-500/15 text-rose-600 dark:text-rose-300">{metrics.prayerPct}%</Pill>}
-          />
-          <div className="mt-4 space-y-2">
-            {personal.prayerDays.map((d) => (
-              <Inset key={d.day} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-                <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100">{d.label}</span>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    ['ledBySpirit', 'Dipimpin Roh'],
-                    ['noFoothold', 'Iblis Tanpa Tumpuan']
-                  ].map(([field, label]) => (
-                    <button
-                      key={field}
-                      onClick={() => update('prayerDays', (list) => list.map((x) => (x.day === d.day ? { ...x, [field]: !x[field] } : x)))}
-                      className={cx(
-                        'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition',
-                        d[field]
-                          ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md'
-                          : 'border border-slate-200 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
-                      )}
-                    >
-                      {d[field] ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {label}
-                    </button>
-                  ))}
-                </div>
-              </Inset>
-            ))}
-          </div>
-          <form
-            className="mt-4 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newPrayer.trim()) return;
-              update('customPrayers', (list) => [...list, { id: uid('pr'), text: newPrayer.trim().slice(0, 200), prayed: false }]);
-              setNewPrayer('');
-            }}
-          >
-            <TextInput value={newPrayer} onChange={(e) => setNewPrayer(e.target.value)} placeholder="Tambah beban doa pribadi atau nama pemuda..." />
-            <Btn type="submit" variant="danger" icon={Plus}>
-              Doa
-            </Btn>
-          </form>
-          {personal.customPrayers.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {personal.customPrayers.map((p) => (
-                <span key={p.id} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-white/70 pl-3.5 pr-1 text-sm dark:border-white/10 dark:bg-white/5">
-                  <button
-                    onClick={() => update('customPrayers', (list) => list.map((x) => (x.id === p.id ? { ...x, prayed: !x.prayed } : x)))}
-                    className={p.prayed ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-100'}
-                  >
-                    {p.prayed ? '✓ ' : '• '}
-                    {p.text}
-                  </button>
-                  <button aria-label="Hapus doa" onClick={() => update('customPrayers', (list) => list.filter((x) => x.id !== p.id))} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-rose-500/10 hover:text-rose-500">
-                    <X className="h-4 w-4" />
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-        </Glass>
+        <ProfileCard className="lg:col-span-5" />
+        <PrayerCard className="lg:col-span-7" />
       </div>
 
       {/* AKTIVITAS TIM */}
@@ -279,5 +166,131 @@ export default function HomeView() {
         </div>
       </Glass>
     </div>
+  );
+}
+
+// Kartu profil (dipakai Beranda tim & peserta). Teks judul dipakai uji e2e.
+export function ProfileCard({ className = '' }) {
+  const { shared, personal, update, go, openEmergency, store } = useApp();
+  const { event } = shared;
+  return (
+      <Glass className={cx('p-5 sm:p-6', className)}>
+        <CardHeader icon={Compass} gradient="from-indigo-500 to-blue-600" title="Kartu Identitas Peserta" subtitle="Tersimpan di perangkat ini saja" />
+        <div className="mt-5 space-y-4">
+          <Field label="Nama Lengkap">
+            <TextInput value={personal.profile.name} placeholder={store.session?.name} onChange={(e) => update('profile.name', e.target.value)} />
+          </Field>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="Tim Sport Hall">
+              <Select value={personal.profile.sportHallTeam} onChange={(e) => update('profile.sportHallTeam', e.target.value)}>
+                {event.sportHallTeams.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="No. Kamar">
+              <TextInput placeholder="cth: 204" value={personal.profile.roomNumber} onChange={(e) => update('profile.roomNumber', e.target.value)} />
+            </Field>
+            <Field label="No. Bus">
+              <TextInput placeholder="cth: Bus 3" value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <Btn variant="danger" icon={Phone} onClick={openEmergency}>
+              Kontak Darurat
+            </Btn>
+            {shared.transport.busLink ? (
+              <a
+                href={shared.transport.busLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 text-[15px] font-bold text-white shadow-lg shadow-sky-500/20 hover:brightness-110"
+              >
+                <Bus className="h-[18px] w-[18px]" /> Link Bus
+              </a>
+            ) : (
+              <Btn variant="sky" icon={Bus} onClick={() => go('prep', 'transport')}>
+                Info Bus
+              </Btn>
+            )}
+          </div>
+        </div>
+      </Glass>
+  );
+}
+
+export function PrayerCard({ className = '' }) {
+  const { personal, update, metrics } = useApp();
+  const [newPrayer, setNewPrayer] = useState('');
+  return (
+      <Glass className={cx('p-5 sm:p-6', className)}>
+        <CardHeader
+          icon={Heart}
+          gradient="from-pink-500 to-rose-600"
+          title="Beban Doa Harian"
+          subtitle="Tandai setiap hari: Dipimpin oleh Roh & Iblis tidak ada tumpuan."
+          right={<Pill className="bg-rose-500/15 text-rose-600 dark:text-rose-300">{metrics.prayerPct}%</Pill>}
+        />
+        <div className="mt-4 space-y-2">
+          {personal.prayerDays.map((d) => (
+            <Inset key={d.day} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+              <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100">{d.label}</span>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ['ledBySpirit', 'Dipimpin Roh'],
+                  ['noFoothold', 'Iblis Tanpa Tumpuan']
+                ].map(([field, label]) => (
+                  <button
+                    key={field}
+                    onClick={() => update('prayerDays', (list) => list.map((x) => (x.day === d.day ? { ...x, [field]: !x[field] } : x)))}
+                    className={cx(
+                      'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition',
+                      d[field]
+                        ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md'
+                        : 'border border-slate-200 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                    )}
+                  >
+                    {d[field] ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {label}
+                  </button>
+                ))}
+              </div>
+            </Inset>
+          ))}
+        </div>
+        <form
+          className="mt-4 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newPrayer.trim()) return;
+            update('customPrayers', (list) => [...list, { id: uid('pr'), text: newPrayer.trim().slice(0, 200), prayed: false }]);
+            setNewPrayer('');
+          }}
+        >
+          <TextInput value={newPrayer} onChange={(e) => setNewPrayer(e.target.value)} placeholder="Tambah beban doa pribadi atau nama pemuda..." />
+          <Btn type="submit" variant="danger" icon={Plus}>
+            Doa
+          </Btn>
+        </form>
+        {personal.customPrayers.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {personal.customPrayers.map((p) => (
+              <span key={p.id} className="inline-flex min-h-10 items-center gap-1 rounded-full border border-slate-200 bg-white/70 pl-3.5 pr-1 text-sm dark:border-white/10 dark:bg-white/5">
+                <button
+                  onClick={() => update('customPrayers', (list) => list.map((x) => (x.id === p.id ? { ...x, prayed: !x.prayed } : x)))}
+                  className={p.prayed ? 'text-slate-400 line-through' : 'text-slate-800 dark:text-slate-100'}
+                >
+                  {p.prayed ? '✓ ' : '• '}
+                  {p.text}
+                </button>
+                <button aria-label="Hapus doa" onClick={() => update('customPrayers', (list) => list.filter((x) => x.id !== p.id))} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-rose-500/10 hover:text-rose-500">
+                  <X className="h-4 w-4" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </Glass>
   );
 }

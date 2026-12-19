@@ -8,7 +8,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import {
   LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, ListChecks, Bus, ScrollText, Search, Sun, Moon,
   LogOut, Wand2, PanelLeftClose, PanelLeftOpen, Menu, X, Plus, Radio, Wifi, WifiOff, CloudOff, Loader2, Phone, Megaphone, Clock, RefreshCw,
-  Activity, ChevronRight, Radar
+  Activity, ChevronRight, Radar, HeartHandshake, Music4
 } from 'lucide-react';
 import { AppContext } from './context.js';
 import { useTeamStore } from './hooks/useTeamStore.js';
@@ -18,6 +18,7 @@ import { iconByName, gradientOf } from './components/icons.js';
 import { APP_THEMES, TEAM_ROLES, GROUP_STUDY_PHASES } from './data/defaults.js';
 import { BERITA_DATA } from './data/berita.js';
 import { computeMetrics } from './lib/metrics.js';
+import { filterForPeserta, scheduleFor } from './lib/audience.js';
 import { cx, formatTimer, playChime, relativeTime } from './lib/utils.js';
 import { ROLE_LABELS } from '../shared/permissions.js';
 import HomeView from './views/HomeView.jsx';
@@ -28,10 +29,12 @@ import CustomMenuView from './views/CustomMenuView.jsx';
 import MembersView, { countOnline } from './views/MembersView.jsx';
 import ActivityFeed, { useTick } from './components/ActivityFeed.jsx';
 import LoginScreen from './views/LoginScreen.jsx';
+import PesertaHome from './views/PesertaHome.jsx';
 
 const PptView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.PptView })));
 const BeritaView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.BeritaView })));
 const AdminStudio = lazy(() => import('./views/AdminStudio.jsx'));
+const MinatView = lazy(() => import('./views/MinatView.jsx'));
 
 // ---------------- Navigasi ----------------
 const BASE_NAV = [
@@ -74,6 +77,37 @@ const BASE_NAV = [
     ]
   }
 ];
+
+// Peserta umum: akses terbatas & berorientasi lihat
+const PESERTA_NAV = [
+  { id: 'home', label: 'Beranda', icon: LayoutDashboard, gradient: 'from-indigo-500 to-violet-600' },
+  { id: 'flow', label: 'Jadwal SPPN', short: 'Jadwal', icon: CalendarDays, gradient: 'from-sky-400 to-blue-600' },
+  { id: 'ftti', label: 'Minat FTTI', short: 'FTTI', icon: HeartHandshake, gradient: 'from-amber-400 to-orange-600' },
+  {
+    id: 'ppt',
+    label: 'Kidung & Materi',
+    short: 'Kidung',
+    icon: Music4,
+    gradient: 'from-fuchsia-500 to-purple-600',
+    subs: [
+      { id: 'presenter', label: 'Kidung', icon: Presentation },
+      { id: 'berita', label: 'Materi & Berita', icon: BookOpen }
+    ]
+  },
+  {
+    id: 'prep',
+    label: 'Persiapan',
+    short: 'Persiapan',
+    icon: Backpack,
+    gradient: 'from-pink-500 to-rose-600',
+    subs: [
+      { id: 'packing', label: 'Barang Bawaan', icon: ListChecks },
+      { id: 'transport', label: 'Bus & Lokasi', icon: Bus },
+      { id: 'rules', label: 'Tata Tertib', icon: ScrollText }
+    ]
+  }
+];
+const PESERTA_TABS = new Set(PESERTA_NAV.map((n) => n.id));
 
 function parseHash() {
   const raw = (window.location.hash || '').replace(/^#\/?/, '');
@@ -164,7 +198,7 @@ function SyncPill({ store, onClick }) {
 }
 
 // ---------------- Sidebar ----------------
-function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClose, mobile, extra }) {
+function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClose, mobile, extra, isPeserta }) {
   const { theme } = React.useContext(ThemeContext);
   return (
     <nav className="flex h-full flex-col gap-1.5 overflow-y-auto p-3" aria-label="Menu utama">
@@ -245,11 +279,17 @@ function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClo
       {!collapsed && (
         <Glass className="mt-auto space-y-3 p-4">
           <div className="text-sm font-extrabold text-slate-900 dark:text-white">Ringkasan Cepat</div>
-          {[
-            ['FTTI', metrics.ministryPct, 'from-amber-400 to-orange-500'],
-            ['Packing', metrics.packingPct, 'from-emerald-400 to-teal-500'],
-            ['Doa', metrics.prayerPct, 'from-pink-400 to-rose-500']
-          ].map(([lbl, v, g]) => (
+          {(isPeserta
+            ? [
+                ['Barang Bawaan', metrics.packingPct, 'from-emerald-400 to-teal-500'],
+                ['Doa Persiapan', metrics.prayerPct, 'from-pink-400 to-rose-500']
+              ]
+            : [
+                ['FTTI', metrics.ministryPct, 'from-amber-400 to-orange-500'],
+                ['Packing', metrics.packingPct, 'from-emerald-400 to-teal-500'],
+                ['Doa', metrics.prayerPct, 'from-pink-400 to-rose-500']
+              ]
+          ).map(([lbl, v, g]) => (
             <div key={lbl}>
               <div className="flex justify-between text-sm">
                 <span className="text-slate-500 dark:text-slate-400">{lbl}</span>
@@ -267,7 +307,7 @@ function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClo
 }
 
 // ---------------- Pencarian global ----------------
-function SearchModal({ open, onClose, shared, go, openHymn, openBerita }) {
+function SearchModal({ open, onClose, shared, go, openHymn, openBerita, isPeserta }) {
   const [q, setQ] = useState('');
   useEffect(() => {
     if (!open) setQ('');
@@ -282,7 +322,7 @@ function SearchModal({ open, onClose, shared, go, openHymn, openBerita }) {
     BERITA_DATA.forEach((b) => {
       if ([b.title, b.fokus, b.verses].some((t) => t.toLowerCase().includes(s))) out.push({ type: 'Berita', title: b.title, sub: b.verses, run: () => openBerita(b.id) });
     });
-    shared.schedule.forEach((x) => {
+    (isPeserta ? shared.schedule : scheduleFor(shared.schedule, 'team')).forEach((x) => {
       if ([x.title, x.detail, x.time].some((t) => t.toLowerCase().includes(s))) out.push({ type: 'Jadwal', title: `${x.time} • ${x.title}`, sub: x.detail, run: () => go('flow', 'schedule', { day: x.day }) });
     });
     shared.packing.forEach((p) => {
@@ -293,7 +333,7 @@ function SearchModal({ open, onClose, shared, go, openHymn, openBerita }) {
         out.push({ type: 'Menu', title: m.name, sub: m.description, run: () => go(`custom:${m.id}`) });
     });
     return out.slice(0, 14);
-  }, [q, shared, go, openHymn, openBerita]);
+  }, [q, shared, go, openHymn, openBerita, isPeserta]);
 
   return (
     <Modal open={open} onClose={onClose} title="Pencarian Cepat" icon={Search} gradient="from-indigo-500 to-violet-600">
@@ -329,7 +369,7 @@ function SearchModal({ open, onClose, shared, go, openHymn, openBerita }) {
 }
 
 // ---------------- Pusat sinkron & aktivitas ----------------
-function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, go }) {
+function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, go, isPeserta }) {
   const tick = useTick(20_000);
   const members = Object.entries(shared.presence)
     .filter(([, p]) => p && !p.offline && tick - (p.lastSeen || 0) < 5 * 60_000)
@@ -346,8 +386,8 @@ function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, g
 
   return (
     <Modal open={open} onClose={onClose} size="lg" title="Pusat Sinkron & Aktivitas Live" icon={Activity} gradient="from-emerald-400 to-cyan-600">
-      <div className="grid gap-4 md:grid-cols-3">
-        <Inset className="p-4 md:col-span-2">
+      <div className={cx('grid gap-4', !isPeserta && 'md:grid-cols-3')}>
+        <Inset className={cx('p-4', !isPeserta && 'md:col-span-2')}>
           <div className="text-sm font-bold text-slate-500 dark:text-slate-400">Status Koneksi</div>
           <div className="mt-1 text-lg font-extrabold text-slate-900 dark:text-white">{statusText}</div>
           <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -381,6 +421,7 @@ function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, g
             )}
           </div>
         </Inset>
+        {!isPeserta && (
         <Inset className="flex flex-col p-4">
           <div className="text-sm font-bold text-slate-500 dark:text-slate-400">Online Sekarang ({members.length})</div>
           <div className="mt-2 flex-1 space-y-1.5">
@@ -406,9 +447,18 @@ function SyncCenter({ open, onClose, store, shared, toast, isAdmin, openAdmin, g
             Lihat Anggota Live
           </Btn>
         </Inset>
+        )}
       </div>
-      <div className="mb-2 mt-5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Log Aktivitas Tim</div>
-      <ActivityFeed initial={15} step={30} />
+      {isPeserta ? (
+        <p className="mt-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+          Jadwal, pengumuman, dan materi diperbarui otomatis dari panitia. Tekan <b>Sinkron Sekarang</b> bila ingin memastikan data terbaru.
+        </p>
+      ) : (
+        <>
+          <div className="mb-2 mt-5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Log Aktivitas Tim</div>
+          <ActivityFeed initial={15} step={30} />
+        </>
+      )}
     </Modal>
   );
 }
@@ -432,7 +482,9 @@ export default function App() {
 
   const store = useTeamStore({ notify: toast });
   const { personal, update, replace: replacePersonal } = usePersonal();
-  const shared = store.shared;
+  const isPeserta = store.session?.roleId === 'peserta';
+  // Peserta hanya menerima konten untuk semua/peserta — data internal tim disaring di sini
+  const shared = useMemo(() => (isPeserta ? filterForPeserta(store.shared) : store.shared), [isPeserta, store.shared]);
   const theme = APP_THEMES[shared.event.theme] || APP_THEMES.aurora;
   const isDark = personal.darkMode;
   const timer = useGroupTimer(toast);
@@ -498,7 +550,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const metrics = useMemo(() => computeMetrics(shared, personal), [shared, personal]);
+  const metrics = useMemo(
+    () => computeMetrics(isPeserta ? shared : { ...shared, schedule: scheduleFor(shared.schedule, 'team') }, personal),
+    [shared, personal, isPeserta]
+  );
   const role = TEAM_ROLES.find((r) => r.id === store.session?.roleId) || TEAM_ROLES[TEAM_ROLES.length - 1];
   const isAdmin = store.session?.roleId === 'koordinator';
   const navTick = useTick(30_000);
@@ -506,12 +561,17 @@ export default function App() {
 
   const nav = useMemo(
     () => [
-      ...BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n)),
+      ...(isPeserta ? PESERTA_NAV : BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n))),
       ...shared.customMenus.map((m) => ({ id: `custom:${m.id}`, label: m.name, short: m.name, icon: iconByName(m.icon), gradient: gradientOf(m.color) }))
     ],
-    [shared.customMenus, onlineCount]
+    [shared.customMenus, onlineCount, isPeserta]
   );
-  const currentNav = nav.find((n) => n.id === route.tab) || (route.tab === 'admin' ? null : nav[0]);
+  const barNav = (isPeserta ? PESERTA_NAV : BASE_NAV).filter((t) => !t.noBar);
+  // Peserta: tab di luar akses dialihkan ke beranda (menu kustom yang terlihat tetap boleh)
+  const allowedForPeserta = PESERTA_TABS.has(route.tab) || (route.tab.startsWith('custom:') && shared.customMenus.some((m) => `custom:${m.id}` === route.tab));
+  const tab = isPeserta && !allowedForPeserta ? 'home' : route.tab;
+
+  const currentNav = nav.find((n) => n.id === tab) || (tab === 'admin' ? null : nav[0]);
   const sub = currentNav?.subs ? route.sub || currentNav.subs[0].id : route.sub;
 
   const ctx = {
@@ -524,6 +584,7 @@ export default function App() {
     theme,
     isDark,
     role,
+    isPeserta,
     go,
     route,
     routeParams,
@@ -566,20 +627,32 @@ export default function App() {
   const showBanner = banner.enabled && banner.text && bannerHidden !== banner.text;
 
   let page;
-  if (route.tab === 'admin') page = <AdminStudio tab={route.sub} params={routeParams} />;
+  if (isPeserta) {
+    if (tab.startsWith('custom:')) page = <CustomMenuView menuId={tab.slice(7)} />;
+    else if (tab === 'flow') page = <ScheduleView />;
+    else if (tab === 'ftti') page = <MinatView />;
+    else if (tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
+    else if (tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
+    else page = <PesertaHome />;
+  } else if (route.tab === 'admin') page = <AdminStudio tab={route.sub} params={routeParams} />;
   else if (route.tab.startsWith('custom:')) page = <CustomMenuView menuId={route.tab.slice(7)} />;
   else if (route.tab === 'flow') page = sub === 'timer' ? <TimerView /> : sub === 'room' ? <RoomView /> : <ScheduleView />;
-  else if (route.tab === 'ftti') page = <FttiView />;
+  else if (route.tab === 'ftti') page = sub === 'minat' ? <MinatView /> : <FttiView />;
   else if (route.tab === 'team') page = <MembersView />;
   else if (route.tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
   else if (route.tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
   else page = <HomeView />;
 
-  const sectionTitles = {
-    flow: ['Aktivitas Lapangan', 'Jadwal harian, Timer Group 45\', dan pendampingan kamar.'],
-    ppt: ['PPT Kidung & 5 Berita', 'Presentasi kidung siap proyektor + outline berita interaktif.'],
-    prep: ['Persiapan & Info Penting', 'Checklist tas, larangan, bus, lokasi, kontak & tata tertib.']
-  };
+  const sectionTitles = isPeserta
+    ? {
+        ppt: ['Kidung & Materi', 'Lirik kidung, 5 berita, dan handout digital SPPN 2026.'],
+        prep: ['Persiapan Peserta', 'Barang bawaan, larangan, bus, lokasi & tata tertib.']
+      }
+    : {
+        flow: ['Aktivitas Lapangan', 'Jadwal harian, Timer Group 45\', dan pendampingan kamar.'],
+        ppt: ['PPT Kidung & 5 Berita', 'Presentasi kidung siap proyektor + outline berita interaktif.'],
+        prep: ['Persiapan & Info Penting', 'Checklist tas, larangan, bus, lokasi, kontak & tata tertib.']
+      };
 
   return (
     <ThemeContext.Provider value={themeValue}>
@@ -656,20 +729,20 @@ export default function App() {
             <aside className={cx('hidden shrink-0 transition-[width] duration-300 md:block', collapsed ? 'w-[76px]' : 'w-64 xl:w-72')}>
               <div className="sticky top-24 h-[calc(100dvh-7rem)]">
                 <Glass className="h-full overflow-hidden">
-                  <Sidebar nav={nav} route={route} go={go} collapsed={collapsed} isAdmin={isAdmin} onNewMenu={() => openAdmin('menus')} metrics={metrics} />
+                  <Sidebar nav={nav} route={{ ...route, tab }} go={go} collapsed={collapsed} isAdmin={isAdmin} isPeserta={isPeserta} onNewMenu={() => openAdmin('menus')} metrics={metrics} />
                 </Glass>
               </div>
             </aside>
 
             {/* KONTEN */}
             <main className="min-w-0 flex-1 space-y-5">
-              {sectionTitles[route.tab] && currentNav?.subs && (
+              {sectionTitles[tab] && currentNav?.subs && (
                 <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                   <div className="flex items-center gap-3.5">
                     <GradIcon icon={currentNav.icon} gradient={currentNav.gradient} size="lg" />
                     <div>
-                      <h1 className="text-2xl font-black tracking-tight sm:text-[28px]">{sectionTitles[route.tab][0]}</h1>
-                      <p className="text-[15px] text-slate-500 dark:text-slate-400">{sectionTitles[route.tab][1]}</p>
+                      <h1 className="text-2xl font-black tracking-tight sm:text-[28px]">{sectionTitles[tab][0]}</h1>
+                      <p className="text-[15px] text-slate-500 dark:text-slate-400">{sectionTitles[tab][1]}</p>
                     </div>
                   </div>
                   <Segmented options={currentNav.subs} value={sub} onChange={(id) => go(route.tab, id)} />
@@ -692,7 +765,7 @@ export default function App() {
             <div className="fixed inset-0 z-[60] md:hidden">
               <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setDrawer(false)} />
               <div className="absolute inset-y-0 left-0 w-[86vw] max-w-sm border-r border-white/50 bg-white/90 shadow-2xl backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/95">
-                <Sidebar nav={nav} route={route} go={go} collapsed={false} isAdmin={isAdmin} onNewMenu={() => openAdmin('menus')} metrics={metrics}
+                <Sidebar nav={nav} route={{ ...route, tab }} go={go} collapsed={false} isAdmin={isAdmin} isPeserta={isPeserta} onNewMenu={() => openAdmin('menus')} metrics={metrics}
                   mobile
                   onClose={() => setDrawer(false)}
                   extra={<IconBtn icon={isDark ? Sun : Moon} label="Ganti tema terang/gelap" tone="plain" onClick={() => update('darkMode', !isDark)} />}
@@ -704,9 +777,9 @@ export default function App() {
           {/* NAVIGASI BAWAH HP */}
           <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/60 bg-white/80 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/85 md:hidden">
             <div className="grid grid-cols-5 gap-1">
-              {BASE_NAV.filter((t) => !t.noBar).map((t) => {
+              {barNav.map((t) => {
                 const Icon = t.icon;
-                const active = route.tab === t.id;
+                const active = tab === t.id;
                 return (
                   <button
                     key={t.id}
@@ -722,7 +795,7 @@ export default function App() {
           </nav>
 
           {/* MINI TIMER */}
-          {timer.running && !(route.tab === 'flow' && sub === 'timer') && (
+          {!isPeserta && timer.running && !(route.tab === 'flow' && sub === 'timer') && (
             <button
               onClick={() => go('flow', 'timer')}
               className={cx('fixed bottom-24 right-4 z-40 flex min-h-12 items-center gap-2 rounded-full bg-gradient-to-r px-4 text-sm font-bold text-white shadow-2xl md:bottom-6', theme.primary)}
@@ -732,8 +805,8 @@ export default function App() {
           )}
         </div>
 
-        <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} shared={shared} go={go} openHymn={openHymn} openBerita={openBerita} />
-        <SyncCenter open={syncOpen} onClose={() => setSyncOpen(false)} store={store} shared={shared} toast={toast} isAdmin={isAdmin} openAdmin={openAdmin} go={go} />
+        <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} shared={shared} go={go} openHymn={openHymn} openBerita={openBerita} isPeserta={isPeserta} />
+        <SyncCenter open={syncOpen} onClose={() => setSyncOpen(false)} store={store} shared={shared} toast={toast} isAdmin={isAdmin} openAdmin={openAdmin} go={go} isPeserta={isPeserta} />
         <Modal open={emergencyOpen} onClose={() => setEmergencyOpen(false)} title="Kontak Darurat Panitia" icon={Phone} gradient="from-rose-500 to-red-600">
           <ContactGrid contacts={shared.contacts} />
         </Modal>

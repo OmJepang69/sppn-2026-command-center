@@ -78,8 +78,10 @@ export function readLocal(key, fallback) {
 export function writeLocal(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
     // kuota penuh / mode privat — abaikan
+    return false;
   }
 }
 

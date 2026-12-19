@@ -1,0 +1,63 @@
+// Penyaringan konten per peran. Peserta umum hanya menerima konten untuk "semua"
+// atau versi khusus peserta; konten internal tim & data pribadi tim tidak ditampilkan.
+import { PESERTA_COUNTDOWNS } from '../data/defaults.js';
+
+export const isTeamRole = (roleId) => Boolean(roleId) && roleId !== 'peserta';
+
+// Jadwal: tim melihat 'all' + 'team'; peserta melihat 'all' + 'peserta'
+export function scheduleFor(list, view) {
+  return list.filter((s) => (view === 'peserta' ? s.audience !== 'team' : s.audience !== 'peserta'));
+}
+
+export function filterForPeserta(shared) {
+  const schedule = scheduleFor(shared.schedule, 'peserta');
+  const usedDays = new Set(schedule.map((s) => s.day));
+  const countdowns = shared.event.countdowns.filter((c) => c.audience !== 'team');
+  const packing = shared.packing.filter((p) => p.audience !== 'team');
+  const usedCats = new Set(packing.map((p) => p.cat));
+  return {
+    ...shared,
+    event: {
+      ...shared.event,
+      days: shared.event.days.filter((d) => usedDays.has(d.id)),
+      countdowns: countdowns.length ? countdowns : PESERTA_COUNTDOWNS
+    },
+    schedule,
+    packing,
+    packingCats: shared.packingCats.filter((c) => usedCats.has(c)),
+    transport: { ...shared.transport, kloters: shared.transport.kloters.filter((k) => k.audience !== 'team') },
+    customMenus: shared.customMenus.filter((m) => m.visibleTo !== 'team'),
+    // data internal tim tidak ditampilkan ke peserta
+    activity: [],
+    presence: {},
+    shepherdingLogs: []
+  };
+}
+
+// Waktu mulai agenda (WIB) dari kolom hari & jam, mis. day '25' + '08.30–10.00'
+const DAY_DATE = { pra: '2026-12-22', 24: '2026-12-24', 25: '2026-12-25', 26: '2026-12-26' };
+export function agendaWindow(item, days = []) {
+  const dayIdx = days.findIndex((d) => d.id === item.day);
+  const iso = DAY_DATE[item.day] || (/^\d{1,2}$/.test(item.day) ? `2026-12-${String(item.day).padStart(2, '0')}` : null);
+  if (!iso) return { start: null, end: null, order: dayIdx };
+  const times = String(item.time).match(/(\d{1,2})[.:](\d{2})/g) || [];
+  const toMs = (t) => {
+    const [h, m] = t.split(/[.:]/).map(Number);
+    return Date.parse(`${iso}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+07:00`);
+  };
+  const start = times[0] ? toMs(times[0]) : Date.parse(`${iso}T00:00:00+07:00`);
+  const end = times[1] ? toMs(times[1]) : start + 60 * 60_000;
+  return { start, end, order: dayIdx };
+}
+
+// Agenda yang sedang/akan berlangsung berdasarkan jam saat ini
+export function nextAgendaByTime(schedule, days, now = Date.now()) {
+  let firstFuture = null;
+  for (const item of schedule) {
+    const w = agendaWindow(item, days);
+    if (!w.start) continue;
+    if (now >= w.start && now < w.end) return { item, live: true };
+    if (w.start > now && (!firstFuture || w.start < firstFuture.start)) firstFuture = { item, start: w.start };
+  }
+  return firstFuture ? { item: firstFuture.item, live: false } : null;
+}

@@ -11,6 +11,7 @@ import {
 } from '../components/ui.jsx';
 import { cx, uid, copyToClipboard, waDigits, telHref } from '../lib/utils.js';
 import { isSafeUrl } from '../../shared/permissions.js';
+import { PROHIBITED_WARNING } from '../data/defaults.js';
 
 const CAT_STYLE = {
   'Khusus FTTI': { icon: Award, gradient: 'from-amber-400 to-orange-600' },
@@ -41,8 +42,9 @@ function useCardDraft(source) {
 // PACKING (Masonry — kartu pendek langsung rapat tanpa ruang kosong)
 // ============================================================================
 export function PackingView() {
-  const { shared, personal, update, store, metrics, toast } = useApp();
-  const canEdit = store.canEdit('packing');
+  const { shared, personal, update, store, metrics, toast, isPeserta } = useApp();
+  const canEdit = store.canEdit('packing') && !isPeserta;
+  const [newMasterTeam, setNewMasterTeam] = useState(false);
   const [filter, setFilter] = useState('all');
   const [editing, setEditing] = useState(false);
   const [newName, setNewName] = useState('');
@@ -93,11 +95,14 @@ export function PackingView() {
         <Glass className="border-amber-300/60 p-5 sm:p-6">
           <CardHeader icon={Tags} gradient="from-amber-400 to-orange-600" title="Kelola Packing Master (Koordinator)" subtitle="Perubahan langsung tampil di semua perangkat peserta." />
           <form
-            className="mt-4 grid gap-2.5 md:grid-cols-[1fr_auto_auto_auto]"
+            className="mt-4 grid gap-2.5 md:grid-cols-[1fr_auto_auto_auto_auto]"
             onSubmit={(e) => {
               e.preventDefault();
               if (!newMasterName.trim()) return;
-              saveMaster([...shared.packing, { id: uid('pk'), cat: newMasterCat, name: newMasterName.trim(), required: newMasterReq }], `Menambah item packing master: ${newMasterName.trim()}`);
+              saveMaster(
+                [...shared.packing, { id: uid('pk'), cat: newMasterCat, name: newMasterName.trim(), required: newMasterReq, audience: newMasterTeam ? 'team' : 'all' }],
+                `Menambah item packing master: ${newMasterName.trim()}`
+              );
               setNewMasterName('');
               toast('Item packing master ditambahkan.');
             }}
@@ -110,6 +115,9 @@ export function PackingView() {
             </Select>
             <label className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-slate-500/10 px-3 text-sm font-bold text-slate-700 dark:text-slate-200">
               <input type="checkbox" className="h-5 w-5 accent-rose-600" checked={newMasterReq} onChange={(e) => setNewMasterReq(e.target.checked)} /> Wajib
+            </label>
+            <label className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-slate-500/10 px-3 text-sm font-bold text-slate-700 dark:text-slate-200" title="Tidak ditampilkan kepada peserta umum">
+              <input type="checkbox" className="h-5 w-5 accent-violet-600" checked={newMasterTeam} onChange={(e) => setNewMasterTeam(e.target.checked)} /> Khusus tim
             </label>
             <Btn type="submit" icon={Plus}>
               Tambah Master
@@ -176,6 +184,13 @@ export function PackingView() {
                       >
                         {item.required ? 'WAJIB' : 'OPSIONAL'}
                       </button>
+                      <button
+                        onClick={() => saveMaster(shared.packing.map((x) => (x.id === item.id ? { ...x, audience: x.audience === 'team' ? 'all' : 'team' } : x)))}
+                        title="Siapa yang melihat item ini"
+                        className={cx('min-h-9 shrink-0 rounded-xl px-2.5 text-xs font-black', item.audience === 'team' ? 'bg-violet-500/15 text-violet-600 dark:text-violet-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}
+                      >
+                        {item.audience === 'team' ? 'TIM' : 'SEMUA'}
+                      </button>
                       <IconBtn icon={Trash2} label="Hapus item master" tone="danger" onClick={() => saveMaster(shared.packing.filter((x) => x.id !== item.id), `Menghapus item packing master: ${item.name}`)} />
                     </div>
                   ) : (
@@ -183,6 +198,9 @@ export function PackingView() {
                       {item.name}
                       {item.required && !personal.packed[item.id] && (
                         <span className="ml-2 inline-block rounded-md bg-rose-500/15 px-1.5 py-0.5 align-middle text-[11px] font-black text-rose-600 no-underline dark:text-rose-300">WAJIB</span>
+                      )}
+                      {!isPeserta && item.audience === 'team' && (
+                        <span className="ml-2 inline-block rounded-md bg-violet-500/15 px-1.5 py-0.5 align-middle text-[11px] font-black text-violet-600 no-underline dark:text-violet-300">TIM</span>
                       )}
                     </CheckRow>
                   )
@@ -233,13 +251,17 @@ export function PackingView() {
       {/* BARANG TERLARANG */}
       <Glass className="border-2 border-rose-400/50 p-5 sm:p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardHeader icon={ShieldAlert} gradient="from-rose-500 to-red-600" title="BARANG YANG DILARANG KERAS" subtitle="Jika ditemukan, peserta TIDAK DIIZINKAN mengikuti kegiatan & akan dipulangkan!" />
+          <CardHeader icon={ShieldAlert} gradient="from-rose-500 to-red-600" title="BARANG YANG DILARANG KERAS" subtitle="Periksa kembali tas Anda sebelum berangkat." />
           <div className="flex flex-wrap gap-2">
-            {store.canEdit('prohibited') && <EditToggle editing={prohibited.editing} onClick={() => (prohibited.editing ? prohibited.stop() : prohibited.start())} />}
+            {store.canEdit('prohibited') && !isPeserta && <EditToggle editing={prohibited.editing} onClick={() => (prohibited.editing ? prohibited.stop() : prohibited.start())} />}
             <Btn variant={personal.prohibitedVerified ? 'success' : 'danger'} icon={personal.prohibitedVerified ? Check : AlertTriangle} onClick={() => update('prohibitedVerified', (v) => !v)}>
               {personal.prohibitedVerified ? 'Tas Aman ✓' : 'Verifikasi Tas'}
             </Btn>
           </div>
+        </div>
+        <div role="note" className="mt-4 flex items-start gap-3 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 px-4 py-3 text-[15px] font-bold leading-snug text-white shadow-lg shadow-rose-500/20">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>{PROHIBITED_WARNING}</span>
         </div>
         {prohibited.editing ? (
           <div className="mt-4 space-y-3">
@@ -300,7 +322,7 @@ const KLOTER_TONES = {
 };
 
 export function TransportView() {
-  const { shared, store, toast } = useApp();
+  const { shared, store, toast, isPeserta } = useApp();
   const bus = useCardDraft(shared.transport);
   const loc = useCardDraft(shared.location);
   const contacts = useCardDraft(shared.contacts);
@@ -313,7 +335,7 @@ export function TransportView() {
         <CardHeader
           icon={Bus}
           gradient="from-sky-400 to-blue-600"
-          title="Pengaturan Bus & Kloter"
+          title={isPeserta ? 'Pengaturan Bus Peserta' : 'Pengaturan Bus & Kloter'}
           right={store.canEdit('transport') && <EditToggle editing={bus.editing} onClick={() => (bus.editing ? bus.stop() : bus.start())} />}
         />
         {bus.editing ? (
@@ -329,7 +351,7 @@ export function TransportView() {
             <ListEditor
               items={bus.draft.kloters}
               onChange={(kloters) => bus.setDraft((d) => ({ ...d, kloters }))}
-              newItem={() => ({ id: uid('k'), title: 'KLOTER BARU', tone: 'emerald', lines: [''] })}
+              newItem={() => ({ id: uid('k'), title: 'KLOTER BARU', tone: 'emerald', audience: 'all', lines: [''] })}
               addLabel="Tambah Kloter"
               renderEdit={(k, patch) => (
                 <>
@@ -341,6 +363,10 @@ export function TransportView() {
                       ))}
                     </Select>
                   </div>
+                  <Select value={k.audience || 'all'} onChange={(e) => patch({ audience: e.target.value })} aria-label="Ditampilkan untuk">
+                    <option value="all">Tampil untuk semua (tim + peserta)</option>
+                    <option value="team">Khusus tim pelayanan</option>
+                  </Select>
                   <TextArea rows={3} value={k.lines.join('\n')} placeholder="Satu baris per poin" onChange={(e) => patch({ lines: e.target.value.split('\n') })} />
                 </>
               )}
@@ -374,7 +400,8 @@ export function TransportView() {
                     <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow', tone.icon)}>
                       <Bus className="h-5 w-5" />
                     </span>
-                    <div className={cx('text-[15px] font-black leading-snug', TONES[k.tone] || TONES.sky)}>{k.title}</div>
+                    <div className={cx('min-w-0 flex-1 text-[15px] font-black leading-snug', TONES[k.tone] || TONES.sky)}>{k.title}</div>
+                    {!isPeserta && k.audience === 'team' && <Pill className="shrink-0 bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
                   </div>
                   <ol className="relative mx-4 mb-4 mt-3 space-y-2.5 border-l-2 border-dashed border-slate-300/70 pl-5 dark:border-white/15">
                     {k.lines.map((l, i) => {

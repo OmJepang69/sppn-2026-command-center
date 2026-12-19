@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Music, Eye, EyeOff, Maximize2, Minimize2, ChevronLeft, ChevronRight, Plus, Pencil, Download, Layers, Trash2, Presentation, BookOpen, Copy, Timer as TimerIcon, CheckCircle2, Circle
+  Music, Eye, EyeOff, Maximize2, Minimize2, ChevronLeft, ChevronRight, Plus, Pencil, Download, Layers, Trash2, Presentation, BookOpen, Copy, Timer as TimerIcon, CheckCircle2, Circle,
+  FileText, ExternalLink
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Glass, Inset, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, useDraft } from '../components/ui.jsx';
@@ -375,6 +376,67 @@ export function PptView() {
   );
 }
 
+// ---------------- Handout digital (PDF resmi panitia) ----------------
+export const HANDOUT_URL = '/materi/handout-sppn-2026.pdf';
+const HANDOUT_PAGES = [
+  ['Tata Tertib & Jadwal', 3],
+  ['Berita 1', 6],
+  ['Berita 2', 8],
+  ['Berita 3', 11],
+  ['Berita 4', 14],
+  ['Berita 5', 17],
+  ['Kidung SPPN', 19]
+];
+
+function HandoutCard({ beritaId }) {
+  const page = HANDOUT_PAGES.find(([l]) => l === `Berita ${beritaId}`)?.[1];
+  return (
+    <Glass className="p-4 sm:p-5">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#13235B] to-[#E8692E] text-white shadow-lg">
+            <FileText className="h-6 w-6" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-base font-extrabold text-slate-900 dark:text-white">Handout Digital SPPN 2026</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">"Saksi-Saksi Kristus yang Setia" • PDF 22 halaman • ±1 MB</div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a
+            href={page ? `${HANDOUT_URL}#page=${page}` : HANDOUT_URL}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-[#13235B] to-[#2a3f8f] px-4 text-[15px] font-bold text-white shadow-lg hover:brightness-110"
+          >
+            <ExternalLink className="h-[18px] w-[18px]" /> {page ? `Buka Berita ${beritaId}` : 'Buka Handout'}
+          </a>
+          <a
+            href={HANDOUT_URL}
+            download="Handout-SPPN-2026-Saksi-Saksi-Kristus-yang-Setia.pdf"
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/60 px-4 text-[15px] font-bold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+          >
+            <Download className="h-[18px] w-[18px]" /> Unduh PDF
+          </a>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+        {HANDOUT_PAGES.map(([label, p]) => (
+          <a
+            key={label}
+            href={`${HANDOUT_URL}#page=${p}`}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-slate-500/10 px-3 text-sm font-bold text-slate-600 hover:bg-orange-500/15 hover:text-orange-700 dark:text-slate-300"
+          >
+            {label} <span className="text-xs opacity-60">hlm {p}</span>
+          </a>
+        ))}
+      </div>
+    </Glass>
+  );
+}
+
 // ---------------- Handout 5 Berita ----------------
 export function BeritaView() {
   const { personal, update, beritaSel, setBeritaSel, openHymn, go, toast } = useApp();
@@ -383,6 +445,7 @@ export function BeritaView() {
 
   return (
     <div className="space-y-4">
+      <HandoutCard beritaId={b.id} />
       <div className="flex flex-wrap gap-2">
         {BERITA_DATA.map((x) => (
           <button

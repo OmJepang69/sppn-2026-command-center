@@ -42,6 +42,13 @@ function unwrap(wrapped, fallback, type) {
 
 const safeUrl = (u) => (isSafeUrl(u) ? u.trim() : '');
 
+// 'all' | 'team' | 'peserta' — data lama tanpa field memakai tebakan aman (fallback)
+function normAudience(v, fallback = 'all', allowPeserta = false) {
+  if (v === 'all' || v === 'team') return v;
+  if (allowPeserta && v === 'peserta') return v;
+  return fallback;
+}
+
 // ---------- Normalisasi per bagian ----------
 
 function normEvent(v) {
@@ -51,7 +58,8 @@ function normEvent(v) {
     id: str(c.id, `cd${i}`),
     label: str(c.label),
     date: str(c.date),
-    info: str(c.info)
+    info: str(c.info),
+    audience: normAudience(c.audience, c.id === 'kloter1' || c.id === 'kloter2' || /ftti|kloter|hall 3/i.test(str(c.label)) ? 'team' : 'all')
   }));
   const teams = toArray(e.sportHallTeams).map((t) => str(t)).filter(Boolean);
   return {
@@ -150,6 +158,7 @@ function normCustomMenus(list) {
     color: str(m.color, 'indigo'),
     description: str(m.description),
     editRoles: toArray(m.editRoles).map((r) => str(r)),
+    visibleTo: m.visibleTo === 'team' ? 'team' : 'all',
     blocks: toArray(m.blocks).map((b, j) => ({
       id: str(b.id, `b${j}`),
       type: ['checklist', 'info', 'links'].includes(b.type) ? b.type : 'info',
@@ -184,13 +193,15 @@ export function normalizeShared(doc) {
       category: str(s.category, 'general'),
       detail: str(s.detail),
       linkedBerita: Number(s.linkedBerita) || null,
-      linkedHymns: toArray(s.linkedHymns).map((x) => str(x))
+      linkedHymns: toArray(s.linkedHymns).map((x) => str(x)),
+      audience: normAudience(s.audience, str(s.day) === 'pra' ? 'team' : 'all', true)
     })),
     packing: toArray(unwrap(d.packing, DEFAULT_SHARED.packing, 'array')).map((p, i) => ({
       id: str(p.id, `p${i}`),
       cat: str(p.cat, 'Pribadi'),
       name: str(p.name),
-      required: Boolean(p.required)
+      required: Boolean(p.required),
+      audience: normAudience(p.audience, /ftti|tim pelayanan/i.test(str(p.cat)) ? 'team' : 'all')
     })),
     packingCats: cats.length ? cats : DEFAULT_SHARED.packingCats,
     prohibited: toArray(unwrap(d.prohibited, DEFAULT_SHARED.prohibited, 'array')).map((p, i) => ({
@@ -206,6 +217,7 @@ export function normalizeShared(doc) {
         id: str(k.id, `k${i}`),
         title: str(k.title),
         tone: str(k.tone, 'sky'),
+        audience: normAudience(k.audience, /ftti|kloter/i.test(str(k.title)) ? 'team' : 'all'),
         lines: toArray(k.lines).map((l) => str(l))
       }))
     },

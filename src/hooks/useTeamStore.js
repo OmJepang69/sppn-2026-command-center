@@ -19,6 +19,7 @@ const LS_PENDING = 'sppn_v3_pending';
 const LS_SESSION = 'sppn_v3_session';
 const LS_SERVER = 'sppn_v3_server_cfg';
 const LS_LOCAL_PINS = 'sppn_v3_local_pins';
+const LS_INTEREST = 'sppn_v3_interest_local';
 const CHANNEL = 'sppn_v3_team_channel';
 const FLUSH_DELAY = 700;
 const HEARTBEAT_MS = 120_000;
@@ -239,8 +240,53 @@ export function useTeamStore({ notify }) {
     }
   }, [stateUrl, replaceDoc]);
 
+  // Peserta & layar login memakai "sinkron hemat": tidak membuka koneksi streaming
+  // (Firebase paket gratis membatasi ±100 koneksi serentak). Cukup cek penanda kecil
+  // meta/contentAt tiap 2 menit; data lengkap ditarik hanya bila konten berubah.
+  const liteSync = !session || session.roleId === 'peserta';
+
   useEffect(() => {
-    if (mode !== 'secure' || !stateUrl) return undefined;
+    if (mode !== 'secure' || !stateUrl || !liteSync) return undefined;
+    if (!online) {
+      setStatus('offline');
+      return undefined;
+    }
+    let closed = false;
+    let lastMarker;
+    const markerUrl = stateUrl.replace(/\.json$/, '/meta/contentAt.json');
+    const check = async (force = false) => {
+      if (closed || document.visibilityState !== 'visible') return;
+      try {
+        const res = await fetch(markerUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error(String(res.status));
+        const marker = await res.json();
+        if (force || marker !== lastMarker) {
+          const ok = await pullSnapshot();
+          if (ok) lastMarker = marker;
+        }
+        if (!closed) {
+          setStatus('polling');
+          setStatusDetail('');
+          setLastSyncAt(Date.now());
+        }
+      } catch {
+        if (!closed) setStatus(navigator.onLine ? 'error' : 'offline');
+      }
+    };
+    setStatus('connecting');
+    check(true);
+    const t = setInterval(() => check(), 120_000);
+    const onVis = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      closed = true;
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [mode, stateUrl, online, liteSync, pullSnapshot]);
+
+  useEffect(() => {
+    if (mode !== 'secure' || !stateUrl || liteSync) return undefined;
     if (!online) {
       setStatus('offline');
       return undefined;
@@ -311,7 +357,7 @@ export function useTeamStore({ notify }) {
       clearInterval(poll);
       if (es) es.close();
     };
-  }, [mode, stateUrl, online, pullSnapshot, replaceDoc]);
+  }, [mode, stateUrl, online, liteSync, pullSnapshot, replaceDoc]);
 
   // ---------- 5. Pengiriman antrean perubahan (secure) ----------
   const flush = useCallback(async () => {
@@ -445,7 +491,8 @@ export function useTeamStore({ notify }) {
 
   // ---------- 7. Kehadiran (presence) ----------
   useEffect(() => {
-    if (!session || mode === 'detecting') return undefined;
+    // Peserta tidak mengirim kehadiran (privasi & hemat kuota); daftar Anggota Live khusus tim
+    if (!session || mode === 'detecting' || session.roleId === 'peserta') return undefined;
     const beat = () => {
       if (document.visibilityState !== 'visible') return;
       if (mode === 'secure' && session.token && navigator.onLine) {
@@ -592,18 +639,68 @@ export function useTeamStore({ notify }) {
   const logout = useCallback(() => {
     const s = sessionRef.current;
     // Tandai "keluar" di daftar anggota (tanpa menunggu jawaban server)
-    if (mode === 'secure' && s?.token && navigator.onLine) {
+    if (mode === 'secure' && s?.token && s.roleId !== 'peserta' && navigator.onLine) {
       fetch('/api/write', {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
         body: JSON.stringify({ ops: [{ path: `presence/${s.memberKey}`, value: false }] })
       }).catch(() => {});
-    } else if (mode === 'local' && s) {
+    } else if (mode === 'local' && s && s.roleId !== 'peserta') {
       writeLocalDoc(setIn(docRef.current, ['presence', s.memberKey], { name: s.name, roleId: s.roleId, lastSeen: Date.now(), offline: true }));
     }
     setSession(null);
   }, [mode, writeLocalDoc]);
+
+  // ---------- Minat Persembahan Diri (FTTI) — data pribadi, tidak masuk node publik ----------
+  const interestApi = useCallback(
+    async (method, body) => {
+      const s = sessionRef.current;
+      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+      if (mode === 'secure') {
+        try {
+          const res = await fetch('/api/interest', {
+            method,
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+            body: body ? JSON.stringify(body) : undefined
+          });
+          const json = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            setSession(null);
+            notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+          }
+          return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || 'Server menolak permintaan.' };
+        } catch {
+          return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+        }
+      }
+      // Mode lokal: disimpan di perangkat (untuk uji coba)
+      const all = readLocal(LS_INTEREST, {});
+      if (method === 'GET') {
+        if (s.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+        return { ok: true, items: Object.values(all).sort((a, b) => (b.at || 0) - (a.at || 0)) };
+      }
+      if (body?.action === 'delete') {
+        if (s.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+        delete all[body.id];
+        writeLocal(LS_INTEREST, all);
+        return { ok: true };
+      }
+      const year = new Date().getFullYear();
+      const existing = body?.id ? all[body.id] : null;
+      const id = existing ? existing.id : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      const regYear = existing?.regYear || year;
+      const item = { ...body.data, id, regYear, cardNo: `FTTI-${regYear}-${id.slice(-5).toUpperCase()}`, by: s.name, roleId: s.roleId, at: existing?.at || Date.now(), updatedAt: Date.now() };
+      all[id] = item;
+      writeLocal(LS_INTEREST, all);
+      return { ok: true, item };
+    },
+    [mode]
+  );
+  const submitInterest = useCallback((data, id) => interestApi('POST', { id: id || undefined, data }), [interestApi]);
+  const listInterest = useCallback(() => interestApi('GET'), [interestApi]);
+  const deleteInterest = useCallback((id) => interestApi('POST', { action: 'delete', id }), [interestApi]);
 
   // ---------- Moderasi (khusus Koordinator) ----------
   const isAdminNow = () => sessionRef.current?.roleId === 'koordinator';
@@ -749,6 +846,9 @@ export function useTeamStore({ notify }) {
     deleteActivity,
     clearActivity,
     removeMember,
+    submitInterest,
+    listInterest,
+    deleteInterest,
     canEdit,
     canEditMenu,
     setPins,

@@ -7,7 +7,9 @@ import { useApp } from '../context.js';
 import {
   Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, EmptyState, CheckRow, useDraft
 } from '../components/ui.jsx';
-import { SCHEDULE_CATEGORIES, GROUP_STUDY_PHASES } from '../data/defaults.js';
+import { SCHEDULE_CATEGORIES, GROUP_STUDY_PHASES, AUDIENCE_LABELS } from '../data/defaults.js';
+import { scheduleFor } from '../lib/audience.js';
+import RichText from '../components/RichText.jsx';
 import { BERITA_DATA } from '../data/berita.js';
 import { cx, formatTimer, uid, moveItem, relativeTime } from '../lib/utils.js';
 
@@ -60,6 +62,15 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
         <Field label="Judul Agenda" className="sm:col-span-2">
           <TextInput value={draft.title} onChange={(e) => set('title', e.target.value)} />
         </Field>
+        <Field label="Ditampilkan untuk" className="sm:col-span-2">
+          <Select value={draft.audience || 'all'} onChange={(e) => set('audience', e.target.value)}>
+            {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Kategori">
           <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
             {Object.entries(SCHEDULE_CATEGORIES).map(([k, v]) => (
@@ -106,19 +117,31 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
 }
 
 export function ScheduleView() {
-  const { shared, personal, update, store, go, openHymn, openBerita, routeParams, toast } = useApp();
-  const days = shared.event.days;
-  const [selectedDay, setSelectedDay] = useState(routeParams?.day || days[1]?.id || days[0]?.id);
+  const { shared, personal, update, store, go, openHymn, openBerita, routeParams, toast, isPeserta } = useApp();
+  // Tim melihat versi tim (bisa beralih ke pratinjau versi peserta); peserta hanya versi peserta
+  const [view, setView] = useState(isPeserta ? 'peserta' : 'team');
+  const viewSchedule = useMemo(() => (isPeserta ? shared.schedule : scheduleFor(shared.schedule, view)), [isPeserta, shared.schedule, view]);
+  const days = useMemo(() => {
+    const used = new Set(viewSchedule.map((s) => s.day));
+    return shared.event.days.filter((d) => used.has(d.id) || (!isPeserta && view === 'team'));
+  }, [shared.event.days, viewSchedule, isPeserta, view]);
+  const firstMain = days.find((d) => d.id !== 'pra') || days[0];
+  const [selectedDay, setSelectedDay] = useState(routeParams?.day || firstMain?.id);
   const [filter, setFilter] = useState('all');
   const [noteOpen, setNoteOpen] = useState(null);
   const [editing, setEditing] = useState(null);
-  const canEdit = store.canEdit('schedule');
+  const canEdit = store.canEdit('schedule') && !isPeserta;
+  const usedCats = useMemo(() => new Set(viewSchedule.map((s) => s.category)), [viewSchedule]);
+
+  useEffect(() => {
+    if (days.length && !days.some((d) => d.id === selectedDay)) setSelectedDay(firstMain?.id);
+  }, [days, selectedDay, firstMain]);
 
   useEffect(() => {
     if (routeParams?.day) setSelectedDay(routeParams.day);
   }, [routeParams]);
 
-  const list = shared.schedule.filter((s) => s.day === selectedDay && (filter === 'all' || s.category === filter));
+  const list = viewSchedule.filter((s) => s.day === selectedDay && (filter === 'all' || s.category === filter));
 
   const cycle = (id) => {
     const order = ['todo', 'active', 'done'];
@@ -152,9 +175,27 @@ export function ScheduleView() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {!isPeserta && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-2 pl-3">
+          <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Tampilan:</span>
+          {[
+            ['team', 'Versi Tim Pelayanan'],
+            ['peserta', 'Lihat versi Peserta']
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              onClick={() => setView(k)}
+              className={cx('min-h-10 rounded-xl px-3.5 text-sm font-bold transition', view === k ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:bg-white/70 dark:text-slate-300 dark:hover:bg-white/10')}
+            >
+              {lbl}
+            </button>
+          ))}
+          {view === 'peserta' && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Persis seperti yang dilihat peserta umum.</span>}
+        </div>
+      )}
+      <div className={cx('grid grid-cols-2 gap-2.5', days.length >= 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
         {days.map((d) => {
-          const items = shared.schedule.filter((s) => s.day === d.id);
+          const items = viewSchedule.filter((s) => s.day === d.id);
           const done = items.filter((s) => personal.scheduleStatus[s.id] === 'done').length;
           const active = selectedDay === d.id;
           return (
@@ -176,7 +217,7 @@ export function ScheduleView() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          {['all', ...Object.keys(SCHEDULE_CATEGORIES)].map((f) => (
+          {['all', ...Object.keys(SCHEDULE_CATEGORIES).filter((k) => usedCats.has(k))].map((f) => (
             <button
               key={f}
               onClick={() => setFilter(f)}
@@ -193,7 +234,7 @@ export function ScheduleView() {
           <Btn
             icon={Plus}
             onClick={() =>
-              setEditing({ id: uid('ag'), day: selectedDay, time: '', title: '', category: 'general', detail: '', linkedBerita: null, linkedHymns: [] })
+              setEditing({ id: uid('ag'), day: selectedDay, time: '', title: '', category: 'general', detail: '', linkedBerita: null, linkedHymns: [], audience: 'all' })
             }
           >
             Tambah Agenda
@@ -224,9 +265,15 @@ export function ScheduleView() {
                     <span className="rounded-lg bg-slate-900/5 px-2 py-0.5 font-mono text-sm font-extrabold text-slate-800 dark:bg-white/10 dark:text-slate-100">{item.time}</span>
                     <Pill className={meta.cls}>{meta.label}</Pill>
                     {st === 'active' && <Pill className="bg-amber-500 text-white">BERJALAN</Pill>}
+                    {!isPeserta && item.audience === 'team' && <Pill className="bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
+                    {!isPeserta && item.audience === 'peserta' && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Versi Peserta</Pill>}
                   </div>
                   <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{item.title}</h3>
-                  <p className="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">{item.detail}</p>
+                  {item.detail && (
+                    <p className="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+                      <RichText text={item.detail} />
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {item.linkedBerita && (
                       <Btn size="sm" variant="ghost" icon={BookOpen} onClick={() => openBerita(item.linkedBerita)}>
@@ -241,7 +288,7 @@ export function ScheduleView() {
                         </Btn>
                       ) : null;
                     })}
-                    {item.category === 'grouping' && (
+                    {item.category === 'grouping' && !isPeserta && (
                       <Btn size="sm" variant="warning" icon={TimerIcon} onClick={() => go('flow', 'timer')}>
                         Timer 45'
                       </Btn>

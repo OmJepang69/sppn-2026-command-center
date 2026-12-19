@@ -74,50 +74,62 @@ export const SCHEDULE_CATEGORIES = {
   general: { label: 'Umum', cls: 'bg-slate-500/15 text-slate-600 dark:text-slate-300' }
 };
 
+// audience: 'all' = semua, 'team' = khusus tim pelayanan, 'peserta' = versi khusus peserta
+// Sumber: Jadwal SPPN 2026 resmi (24–26 Des) + agenda internal tim FTTI.
 export const INITIAL_SCHEDULE = [
-  // Pra-SPPN (22-23 Des)
-  { id: 'pra-1', day: 'pra', time: '22 Des', title: 'Keberangkatan Kloter 1 (FTTI)', category: 'transport', detail: 'Tim FTTI berangkat lebih awal ke Bandung. Bawa jas lengkap, dasi kotak, tumbler, dan perlengkapan FTT Corner.' },
-  { id: 'pra-2', day: 'pra', time: '22–23 Des', title: 'Setup FTT Corner & Koordinasi Teknis', category: 'ftti', detail: 'Cek Poster, Booklet, Video Profil, Kartu Minat, Form, serta koordinasi Choir (Sdra. Yosian & Gembala) & GT (Sdri. Agnes).' },
-  { id: 'pra-3', day: 'pra', time: '23 Des', title: 'Gladi Resik Choir, Kesaksian & Kamera', category: 'ftti', detail: 'Cek hafalan 2 kidung wajib (20 Abad Ini & S.603 bait 1, 2, 4), 1 Sdra & 2 Sdri kesaksian, serta posisi kamera.' },
+  // Pra-SPPN (22-23 Des) — khusus tim
+  { id: 'pra-1', day: 'pra', time: '22 Des', title: 'Keberangkatan Kloter 1 (FTTI)', category: 'transport', audience: 'team', detail: 'Tim FTTI berangkat lebih awal ke Bandung. Bawa jas lengkap, dasi kotak, tumbler, dan perlengkapan FTT Corner.' },
+  { id: 'pra-2', day: 'pra', time: '22–23 Des', title: 'Setup FTT Corner & Koordinasi Teknis', category: 'ftti', audience: 'team', detail: 'Cek Poster, Booklet, Video Profil, Kartu Minat, Form, serta koordinasi Choir (Sdra. Yosian & Gembala) & GT (Sdri. Agnes).' },
+  { id: 'pra-3', day: 'pra', time: '23 Des', title: 'Gladi Resik Choir, Kesaksian & Kamera', category: 'ftti', audience: 'team', detail: 'Cek hafalan 2 kidung wajib (20 Abad Ini & S.603 bait 1, 2, 4), 1 Sdra & 2 Sdri kesaksian, serta posisi kamera.' },
 
   // Kamis, 24 Des
-  { id: 'd1-1', day: '24', time: '09.30', title: 'Kumpul Kloter 2 di Hall 3 Jakarta', category: 'transport', detail: 'Batas maksimal kumpul di Hall 3 Jakarta untuk Kloter 2.' },
-  { id: 'd1-2', day: '24', time: '10.30', title: 'Batas Tiba di Titik Kumpul Bus', category: 'transport', detail: 'Sudah berada di titik kumpul sesuai bus masing-masing (bit.ly/BusSPPN26). Bawa bekal makan siang pribadi!' },
-  { id: 'd1-3', day: '24', time: '11.00', title: 'Keberangkatan Bus → Hall 1 Bandung', category: 'transport', detail: 'Perjalanan Jakarta ke Jl. Katapang No. 11, Bandung. Makan siang mandiri selama perjalanan.' },
-  { id: 'd1-4', day: '24', time: '16.00–17.00', title: 'Tiba di Hall 1 Bandung & Daftar Ulang', category: 'general', detail: 'Registrasi, ambil Name Tag (wajib dipakai di area Balai Sidang), dan masuk kamar.' },
-  { id: 'd1-5', day: '24', time: '17.00–18.00', title: 'Briefing Tata Tertib', category: 'general', detail: 'Pengarahan tata tertib Balai Sidang, ruang makan Lt. 2, kamar, dan jadwal ketat SPPN.' },
-  { id: 'd1-6', day: '24', time: '18.00–19.00', title: 'Makan Malam & Pendampingan Pemuda', category: 'kamar', detail: 'Makan di lantai 2. FTTI peka mendampingi pemuda & saudara/i semester akhir.' },
-  { id: 'd1-7', day: '24', time: '19.00–20.00', title: 'Sesi 1: Saksi-Saksi', category: 'sesi', detail: 'Hadir 5 menit sebelumnya, HP silent, aktif mencatat! Kidung: NS 955 + S.15.', linkedBerita: 1, linkedHymns: ['ns955', 's15'] },
-  { id: 'd1-8', day: '24', time: '20.00–20.30', title: 'Grouping (Sesi 1)', category: 'grouping', detail: 'Group belajar sesuai pembagian tim Sport Hall 1–5.' },
-  { id: 'd1-9', day: '24', time: '20.30–21.00', title: 'Snack Time', category: 'general', detail: 'Berbaur lintas lokalitas & hall, saling menyuplai.' },
-  { id: 'd1-10', day: '24', time: '21.00–21.30', title: 'Istirahat & Persiapan Kamar', category: 'kamar', detail: 'Rapikan kamar, dilarang makan di dalam kamar, jaga ketenangan.' },
-  { id: 'd1-11', day: '24', time: '21.30–22.30', title: 'Penuntutan & Doa Malam Kamar (Malam 1)', category: 'kamar', detail: 'Sharing pengalaman selama pelatihan & sukacita yang didapat, lalu doa malam bersama.' },
+  { id: 'd1-1', day: '24', time: '09.30', title: 'Kumpul Kloter 2 di Hall 3 Jakarta', category: 'transport', audience: 'team', detail: 'Batas maksimal kumpul di Hall 3 Jakarta untuk Kloter 2.' },
+  { id: 'd1-2', day: '24', time: '10.30', title: 'Batas Tiba di Titik Kumpul Bus', category: 'transport', audience: 'all', detail: 'Sudah berada di titik kumpul sesuai bus masing-masing maksimal 10.30 WIB (cek bit.ly/BusSPPN26). Bawa bekal makan siang sendiri — panitia tidak menyediakan makan siang perjalanan.' },
+  { id: 'd1-3', day: '24', time: '11.00', title: 'Bus Berangkat ke Hall 1 Bandung', category: 'transport', audience: 'all', detail: 'Bus berangkat dari titik kumpul menuju Jl. Katapang No. 11, Bandung. Makan siang mandiri selama perjalanan.' },
+  { id: 'd1-4a', day: '24', time: 's.d. 16.00', title: 'Tiba di Hall 1 Bandung', category: 'general', audience: 'all', detail: 'Gereja di Bandung, Jl. Katapang No. 11, Malabar, Kec. Lengkong, Kota Bandung.' },
+  { id: 'd1-4', day: '24', time: '16.00–17.00', title: 'Daftar Ulang', category: 'general', audience: 'all', detail: 'Registrasi, ambil Name Tag (wajib dipakai di area Balai Sidang), dan masuk kamar.' },
+  { id: 'd1-5', day: '24', time: '17.00–18.00', title: 'Briefing Tata Tertib', category: 'general', audience: 'all', detail: 'Pengarahan tata tertib Balai Sidang, ruang makan lantai 2, kamar, dan jadwal SPPN.' },
+  { id: 'd1-6', day: '24', time: '18.00–19.00', title: 'Makan Malam & Pendampingan Pemuda', category: 'kamar', audience: 'team', detail: 'Makan di lantai 2. FTTI peka mendampingi pemuda & saudara/i semester akhir.' },
+  { id: 'd1-6p', day: '24', time: '18.00–19.00', title: 'Makan Malam', category: 'kamar', audience: 'peserta', detail: 'Makan di ruang makan lantai 2. Ucapkan terima kasih kepada yang melayani & habiskan makanan yang diambil.' },
+  { id: 'd1-7', day: '24', time: '19.00–20.00', title: 'Sesi 1: Saksi-Saksi', category: 'sesi', audience: 'all', detail: 'Hadir 5 menit sebelumnya, HP silent, aktif mencatat! Kidung: NS 955 + S.15.', linkedBerita: 1, linkedHymns: ['ns955', 's15'] },
+  { id: 'd1-8', day: '24', time: '20.00–20.30', title: 'Grouping', category: 'grouping', audience: 'all', detail: 'Group belajar sesuai pembagian tim Sport Hall 1–5.' },
+  { id: 'd1-9', day: '24', time: '20.30–21.00', title: 'Snack Time', category: 'general', audience: 'all', detail: 'Berbaur lintas lokalitas & hall, saling menyuplai.' },
+  { id: 'd1-10', day: '24', time: '21.00–21.30', title: 'Istirahat & Persiapan Kamar', category: 'kamar', audience: 'team', detail: 'Rapikan kamar, dilarang makan di dalam kamar, jaga ketenangan.' },
+  { id: 'd1-11', day: '24', time: '21.30–22.30', title: 'Penuntutan & Doa Malam Kamar (Malam 1)', category: 'kamar', audience: 'team', detail: 'Sharing pengalaman selama pelatihan & sukacita yang didapat, lalu doa malam bersama.' },
+  { id: 'd1-10p', day: '24', time: '21.00 – selesai', title: 'Istirahat', category: 'kamar', audience: 'peserta', detail: 'Jaga ketenangan kamar, rapikan barang, dan tidak makan di dalam kamar.' },
 
   // Jumat, 25 Des
-  { id: 'd2-1', day: '25', time: '06.00–07.30', title: 'Penyegaran Pagi & Mandi', category: 'kamar', detail: 'Mandi cepat, rapikan tempat tidur, matikan lampu/AC, ketua kamar titip kunci di meja Tata Harian.' },
-  { id: 'd2-2', day: '25', time: '07.30–08.30', title: 'Makan Pagi & Pendampingan', category: 'kamar', detail: 'Ucapkan terima kasih, habiskan makanan, bersekutu bersama peserta lain.' },
-  { id: 'd2-3', day: '25', time: '08.30–10.00', title: 'Sesi 2: Pemberita Injil dan Kebenaran', category: 'sesi', detail: 'Kidung: K.665 (Suplaikan Kristus). Catat poin kunci untuk Grouping siang.', linkedBerita: 2, linkedHymns: ['k665'] },
-  { id: 'd2-4', day: '25', time: '10.00–10.30', title: 'Break Time (Snack)', category: 'general', detail: 'Gunakan waktu break untuk ke toilet & jaga booth FTT Corner.' },
-  { id: 'd2-5', day: '25', time: '10.30–12.00', title: 'Sesi 3: Imam-Imam yang Berjerih Lelah', category: 'sesi', detail: 'Kidung: K.657 (Menikmati Kristus sebagai Segala).', linkedBerita: 3, linkedHymns: ['k657'] },
-  { id: 'd2-6', day: '25', time: '12.00–13.30', title: 'Makan Siang & Pendampingan', category: 'kamar', detail: 'Peka terhadap pemuda/saudara-i semester akhir. Bagikan kenikmatan Berita 2 & 3.' },
-  { id: 'd2-7', day: '25', time: '13.30–15.15', title: 'Grouping (Sesi 2 & 3) — Alur 45 Menit', category: 'grouping', detail: 'Gunakan Smart Timer 45\' (10\' Doa-baca, 15\' Tukar catatan, 10\' Outline, 10\' Tanya jawab & doa).' },
-  { id: 'd2-8', day: '25', time: '15.15–16.30', title: 'Doa, Istirahat & Persiapan Sesi FTTI', category: 'ftti', detail: 'Ganti Jas Lengkap + Dasi Kotak! Cek Choir (20 Abad Ini & S.603), Kesaksian, FTT Corner, dan Kamera.', linkedHymns: ['s603', 'abad20'] },
-  { id: 'd2-9', day: '25', time: '16.30–18.00', title: 'SESI FTTI (Pelayanan Utama)', category: 'ftti', detail: 'Choir (20 Abad Ini & S.603 bait 1, 2, 4), Kesaksian (1 Sdra & 2 Sdri), Video Profil, & FTT Corner.', linkedHymns: ['s603', 'abad20'] },
-  { id: 'd2-10', day: '25', time: '18.00–19.00', title: 'Makan Malam & Tindak Lanjut FTT', category: 'kamar', detail: 'Dampingi pemuda yang terbeban setelah Sesi FTTI & arahkan mengisi Kartu Minat / Form.' },
-  { id: 'd2-11', day: '25', time: '19.00–20.00', title: 'Sesi 4: Ranting Pokok Anggur', category: 'sesi', detail: 'Kidung: S.2006 + K.655.', linkedBerita: 4, linkedHymns: ['s2006', 'k655'] },
-  { id: 'd2-12', day: '25', time: '20.00–20.30', title: 'Bagi Nikmat', category: 'grouping', detail: 'Ambil kesempatan berdiri, sharing, dan bersaksi tetap dalam roh.' },
-  { id: 'd2-13', day: '25', time: '20.30–21.00', title: 'Snack Time', category: 'general', detail: 'Perbauran hangat sebelum kembali ke kamar.' },
-  { id: 'd2-14', day: '25', time: '21.00–21.30', title: 'Istirahat & Persiapan Kamar', category: 'kamar', detail: 'Rapikan barang bawaan agar siap menjelang hari terakhir.' },
-  { id: 'd2-15', day: '25', time: '21.30–22.30', title: 'Penuntutan & Doa Malam Kamar (Malam 2)', category: 'kamar', detail: 'Sharing pengalaman pelatihan, sukacita yang didapat, dan doa penutup malam.' },
+  { id: 'd2-1', day: '25', time: '06.00–07.30', title: 'Penyegaran Pagi & Mandi', category: 'kamar', audience: 'all', detail: 'Mandi cepat, rapikan tempat tidur, matikan lampu/AC, ketua kamar titip kunci di meja Tata Harian.' },
+  { id: 'd2-2', day: '25', time: '07.30–08.30', title: 'Makan Pagi & Pendampingan', category: 'kamar', audience: 'team', detail: 'Ucapkan terima kasih, habiskan makanan, bersekutu bersama peserta lain.' },
+  { id: 'd2-2p', day: '25', time: '07.30–08.30', title: 'Makan Pagi', category: 'kamar', audience: 'peserta', detail: 'Ucapkan terima kasih, habiskan makanan, dan bersekutu dengan peserta lain.' },
+  { id: 'd2-3', day: '25', time: '08.30–10.00', title: 'Sesi 2: Pemberita Injil dan Kebenaran', category: 'sesi', audience: 'all', detail: 'Kidung: K.665 (Memberitakan Injil – Suplaikan Kristus). Catat poin kunci untuk Grouping siang.', linkedBerita: 2, linkedHymns: ['k665'] },
+  { id: 'd2-4', day: '25', time: '10.00–10.30', title: 'Break Time (Snack)', category: 'general', audience: 'all', detail: 'Gunakan waktu break untuk ke toilet & mampir ke FTT Corner.' },
+  { id: 'd2-5', day: '25', time: '10.30–12.30', title: 'Sesi 3: Imam-Imam yang Berjerih Lelah', category: 'sesi', audience: 'all', detail: 'Kidung: K.657 (Menikmati Kristus sebagai Segala).', linkedBerita: 3, linkedHymns: ['k657'] },
+  { id: 'd2-6', day: '25', time: '12.30–13.30', title: 'Makan Siang & Pendampingan', category: 'kamar', audience: 'team', detail: 'Peka terhadap pemuda/saudara-i semester akhir. Bagikan kenikmatan Berita 2 & 3.' },
+  { id: 'd2-6p', day: '25', time: '12.30–13.30', title: 'Makan Siang', category: 'kamar', audience: 'peserta', detail: 'Bagikan kenikmatan Berita 2 & 3 dengan teman semeja.' },
+  { id: 'd2-7', day: '25', time: '13.30–14.30', title: 'Grouping (Sesi 2 & 3)', category: 'grouping', audience: 'all', detail: "Alur 45 menit: 10' doa-baca, 15' tukar catatan, 10' outline, 10' tanya jawab & doa." },
+  { id: 'd2-8', day: '25', time: '14.30–16.30', title: 'Doa, Istirahat & Persiapan Sesi FTTI', category: 'ftti', audience: 'team', detail: 'Ganti Jas Lengkap + Dasi Kotak! Cek Choir (20 Abad Ini & S.603), Kesaksian, FTT Corner, dan Kamera.', linkedHymns: ['s603', 'abad20'] },
+  { id: 'd2-8p', day: '25', time: '14.30–16.30', title: 'Doa dan Istirahat', category: 'kamar', audience: 'peserta', detail: 'Waktu doa pribadi & istirahat sebelum Sesi FTTI.' },
+  { id: 'd2-9', day: '25', time: '16.30–18.00', title: 'SESI FTTI (Pelayanan Utama)', category: 'ftti', audience: 'team', detail: 'Choir (20 Abad Ini & S.603 bait 1, 2, 4), Kesaksian (1 Sdra & 2 Sdri), Video Profil, & FTT Corner.', linkedHymns: ['s603', 'abad20'] },
+  { id: 'd2-9p', day: '25', time: '16.30–18.00', title: 'Sesi FTTI', category: 'ftti', audience: 'peserta', detail: 'Sesi Pelatihan Sepenuh Waktu: choir, kesaksian & video profil. Terbeban? Isi Kartu Minat di menu Minat FTTI dan unduh e-card Anda.' },
+  { id: 'd2-10', day: '25', time: '18.00–19.00', title: 'Makan Malam & Tindak Lanjut FTT', category: 'kamar', audience: 'team', detail: 'Dampingi pemuda yang terbeban setelah Sesi FTTI & arahkan mengisi Kartu Minat / Form.' },
+  { id: 'd2-10p', day: '25', time: '18.00–19.00', title: 'Makan Malam', category: 'kamar', audience: 'peserta', detail: 'Makan di ruang makan lantai 2.' },
+  { id: 'd2-11', day: '25', time: '19.00–20.00', title: 'Sesi 4: Ranting Pokok Anggur', category: 'sesi', audience: 'all', detail: 'Kidung: S.2006 + K.655.', linkedBerita: 4, linkedHymns: ['s2006', 'k655'] },
+  { id: 'd2-12', day: '25', time: '20.00–20.30', title: 'Bagi Nikmat', category: 'grouping', audience: 'all', detail: 'Ambil kesempatan berdiri, sharing, dan bersaksi tetap dalam roh.' },
+  { id: 'd2-13', day: '25', time: '20.30–21.00', title: 'Snack Time', category: 'general', audience: 'all', detail: 'Perbauran hangat sebelum kembali ke kamar.' },
+  { id: 'd2-14', day: '25', time: '21.00–21.30', title: 'Istirahat & Persiapan Kamar', category: 'kamar', audience: 'team', detail: 'Rapikan barang bawaan agar siap menjelang hari terakhir.' },
+  { id: 'd2-15', day: '25', time: '21.30–22.30', title: 'Penuntutan & Doa Malam Kamar (Malam 2)', category: 'kamar', audience: 'team', detail: 'Sharing pengalaman pelatihan, sukacita yang didapat, dan doa penutup malam.' },
+  { id: 'd2-14p', day: '25', time: '21.00 – selesai', title: 'Istirahat', category: 'kamar', audience: 'peserta', detail: 'Rapikan barang bawaan agar siap menjelang hari terakhir.' },
 
   // Sabtu, 26 Des
-  { id: 'd3-1', day: '26', time: '06.00–07.30', title: 'Penyegaran Pagi, Mandi & Packing Pulang', category: 'kamar', detail: 'Cek ulang kamar agar tidak ada barang tertinggal (jas, tumbler, charger, sepatu).' },
-  { id: 'd3-2', day: '26', time: '07.30–08.30', title: 'Makan Pagi', category: 'kamar', detail: 'Makan pagi bersama di lantai 2.' },
-  { id: 'd3-3', day: '26', time: '08.30–10.00', title: 'Special Fellowship', category: 'sesi', detail: 'Persekutuan khusus lintas lokalitas.' },
-  { id: 'd3-4', day: '26', time: '10.00–10.30', title: 'Break Time (Snack)', category: 'general', detail: 'Kesempatan terakhir kunjungan FTT Corner & berfoto/tukar kontak.' },
-  { id: 'd3-5', day: '26', time: '10.30–12.00', title: 'Sesi 5: Kesimpulan (Gerbang Yerusalem Baru)', category: 'sesi', detail: 'Kidung: S.507 (Kumpul di Yerusalem). Peneguhan visi SPPN 2026.', linkedBerita: 5, linkedHymns: ['s507'] },
-  { id: 'd3-6', day: '26', time: '12.00–13.30', title: 'Makan Siang Penutup', category: 'general', detail: 'Makan siang terakhir di Hall 1 Bandung.' },
-  { id: 'd3-7', day: '26', time: '13.30+', title: 'Kembali ke Lokal Masing-Masing', category: 'transport', detail: 'Cek bus kepulangan & seluruh inventaris FTT Corner. Sampai jumpa di SPPN 2027!' }
+  { id: 'd3-1', day: '26', time: '06.00–07.30', title: 'Penyegaran Pagi, Mandi & Packing Pulang', category: 'kamar', audience: 'all', detail: 'Cek ulang kamar agar tidak ada barang tertinggal (tumbler, charger, sepatu, obat).' },
+  { id: 'd3-2', day: '26', time: '07.30–08.30', title: 'Makan Pagi', category: 'kamar', audience: 'all', detail: 'Makan pagi bersama di lantai 2.' },
+  { id: 'd3-3', day: '26', time: '08.30–10.00', title: 'Special Fellowship', category: 'sesi', audience: 'all', detail: 'Persekutuan khusus lintas lokalitas.' },
+  { id: 'd3-4', day: '26', time: '10.00–10.30', title: 'Break Time (Snack)', category: 'general', audience: 'all', detail: 'Kesempatan terakhir mampir ke FTT Corner & tukar kontak.' },
+  { id: 'd3-5', day: '26', time: '10.30–12.30', title: 'Sesi 5: Kesimpulan (Gerbang Yerusalem Baru)', category: 'sesi', audience: 'all', detail: 'Kidung: S.507 (Kumpul di Yerusalem).', linkedBerita: 5, linkedHymns: ['s507'] },
+  { id: 'd3-6', day: '26', time: '12.30–13.30', title: 'Makan Siang', category: 'general', audience: 'all', detail: 'Makan siang terakhir di Hall 1 Bandung.' },
+  { id: 'd3-7', day: '26', time: '13.30', title: 'Kembali ke Lokal Masing-Masing', category: 'transport', audience: 'all', detail: 'Cek kamar & barang bawaan, lalu naik bus kepulangan. Sampai jumpa di Perbauran Pemuda Tahun 2027!' },
+  { id: 'd3-8', day: '26', time: '13.30', title: 'Beres-beres Inventaris FTT Corner', category: 'ftti', audience: 'team', detail: 'Cek & kemas seluruh inventaris FTT Corner sebelum naik bus.' }
 ];
 
 export const INITIAL_MINISTRY = {
@@ -187,8 +199,8 @@ export const INITIAL_MINISTRY = {
 export const DEFAULT_PACKING_CATS = ['Khusus FTTI', 'Pakaian', 'Pribadi', 'Sidang'];
 
 export const INITIAL_PACKING = [
-  { id: 'f1', cat: 'Khusus FTTI', name: 'Jas Lengkap (Seragam FTTI)', required: true },
-  { id: 'f2', cat: 'Khusus FTTI', name: 'Dasi Kotak (Seragam FTTI)', required: true },
+  { id: 'f1', cat: 'Khusus FTTI', name: 'Jas Lengkap (Seragam FTTI)', required: true, audience: 'team' },
+  { id: 'f2', cat: 'Khusus FTTI', name: 'Dasi Kotak (Seragam FTTI)', required: true, audience: 'team' },
   { id: 'p1', cat: 'Pakaian', name: 'Kemeja atau kaos berkerah (warna bebas, sopan)', required: true },
   { id: 'p2', cat: 'Pakaian', name: 'Celana panjang bahan/formal atau rok (bawah lutut)', required: true },
   { id: 'p3', cat: 'Pakaian', name: 'Sepatu tertutup / sepatu sidang / flatshoes', required: true },
@@ -206,14 +218,17 @@ export const INITIAL_PACKING = [
   { id: 's3', cat: 'Sidang', name: 'Kidung fisik (opsional)', required: false }
 ];
 
+// Sesuai handout resmi "Dilarang Membawa"
 export const PROHIBITED_ITEMS = [
-  { id: 'ban1', name: 'Benda Tajam / Berbahaya', desc: 'Pisau, gunting tajam, atau barang berpotensi membahayakan.' },
-  { id: 'ban2', name: 'Rokok & Vape', desc: 'Dilarang keras dibawa maupun digunakan di seluruh area Balai Sidang.' },
-  { id: 'ban3', name: 'Minuman Beralkohol / Keras', desc: 'Segala bentuk minuman memabukkan.' },
-  { id: 'ban4', name: 'Benda Praktik Mistik', desc: 'Segala benda yang berkaitan dengan praktik mistik.' },
-  { id: 'ban5', name: 'Uang Tunai Berlebihan', desc: 'Bawa uang secukupnya; kehilangan bukan tanggung jawab panitia.' },
-  { id: 'ban6', name: 'Perhiasan / Aksesori Berlebihan', desc: 'Jaga kesederhanaan dan keamanan barang pribadi.' }
+  { id: 'ban1', name: 'Benda Tajam', desc: 'Pisau, cutter, atau benda tajam lain yang berbahaya.' },
+  { id: 'ban2', name: 'Vape', desc: 'Rokok elektrik / vape dalam bentuk apa pun.' },
+  { id: 'ban3', name: 'Rokok', desc: 'Dilarang membawa & merokok di seluruh area Balai Sidang dan sekitarnya.' },
+  { id: 'ban4', name: 'Minuman Keras', desc: 'Segala jenis minuman beralkohol / memabukkan.' },
+  { id: 'ban5', name: 'Uang Berlebihan', desc: 'Bawa uang secukupnya; kehilangan barang berharga bukan tanggung jawab panitia.' }
 ];
+
+export const PROHIBITED_WARNING =
+  'Apabila ditemukan membawa barang yang dilarang, peserta TIDAK DIIZINKAN mengikuti kegiatan SPPN dan akan dipulangkan!';
 
 export const TATA_TERTIB_SECTIONS = [
   {
@@ -291,15 +306,28 @@ export const DEFAULT_TRANSPORT = {
   busLinkLabel: 'bit.ly/BusSPPN26',
   kloters: [
     {
+      id: 'kp',
+      title: 'BUS PESERTA — Jakarta ⇄ Bandung (24–26 Desember 2026)',
+      tone: 'emerald',
+      audience: 'all',
+      lines: [
+        'Sudah berada di titik kumpul sesuai bus masing-masing maksimal 10.30 WIB',
+        'Bus berangkat dari titik kumpul ke Bandung pukul 11.00 WIB',
+        'Cek pembagian bus & titik kumpul di bit.ly/BusSPPN26'
+      ]
+    },
+    {
       id: 'k1',
       title: 'KLOTER 1 — FTTI (22 Desember 2026)',
       tone: 'amber',
+      audience: 'team',
       lines: ['Berangkat lebih awal untuk persiapan FTT Corner, koordinasi musik, dan gladi resik.']
     },
     {
       id: 'k2',
       title: 'KLOTER 2 — Hall 3 Jakarta (24 Desember 2026)',
       tone: 'sky',
+      audience: 'team',
       lines: [
         'Kumpul Hall 3 Jakarta maksimal 09.30 WIB',
         'Berada di titik kumpul bus maksimal 10.30 WIB',
@@ -307,7 +335,7 @@ export const DEFAULT_TRANSPORT = {
       ]
     }
   ],
-  note: 'Makan siang selama perjalanan menuju Bandung disediakan oleh masing-masing peserta (panitia tidak menyediakan).'
+  note: 'Makan siang selama perjalanan menuju Bandung disediakan oleh masing-masing peserta (panitia tidak menyediakan makan siang).'
 };
 
 export const DEFAULT_LOCATION = {
@@ -324,8 +352,10 @@ export const DEFAULT_EVENT = {
   heartNote: 'Pelayanan ini adalah satu persembahan diri, bukan sekadar penunjukan atau pengaturan pelatihan.',
   banner: { enabled: false, text: '', tone: 'info' },
   countdowns: [
-    { id: 'kloter1', label: 'Kloter 1 (FTTI)', date: '2026-12-22T07:00', info: 'Selasa, 22 Des 2026' },
-    { id: 'kloter2', label: 'Kloter 2 (Hall 3)', date: '2026-12-24T09:30', info: 'Kamis, 24 Des • 09.30 WIB' }
+    { id: 'kloter1', label: 'Kloter 1 (FTTI)', date: '2026-12-22T07:00', info: 'Selasa, 22 Des 2026', audience: 'team' },
+    { id: 'kloter2', label: 'Kloter 2 (Hall 3)', date: '2026-12-24T09:30', info: 'Kamis, 24 Des • 09.30 WIB', audience: 'team' },
+    { id: 'bus', label: 'Kumpul Bus Peserta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all' },
+    { id: 'sesi1', label: 'Sesi 1 SPPN', date: '2026-12-24T19:00', info: 'Kamis, 24 Des • 19.00 WIB', audience: 'all' }
   ],
   days: DEFAULT_DAYS,
   sportHallTeams: ['Tim 1', 'Tim 2', 'Tim 3', 'Tim 4', 'Tim 5']
@@ -439,3 +469,11 @@ export const DEFAULT_PERSONAL = {
   },
   customChecks: {}
 };
+
+// Countdown cadangan untuk peserta bila Koordinator belum membuat countdown untuk semua
+export const PESERTA_COUNTDOWNS = [
+  { id: 'bus', label: 'Kumpul Bus Peserta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all' },
+  { id: 'sesi1', label: 'Sesi 1 SPPN', date: '2026-12-24T19:00', info: 'Kamis, 24 Des • 19.00 WIB', audience: 'all' }
+];
+
+export const AUDIENCE_LABELS = { all: 'Semua', team: 'Khusus Tim', peserta: 'Versi Peserta' };

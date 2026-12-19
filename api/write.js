@@ -77,6 +77,7 @@ export default async function handler(req, res) {
     const patch = {};
     let customMenusCache;
     let clearActivity = false;
+    let contentChanged = false;
     const revokes = [];
 
     for (const op of ops) {
@@ -98,6 +99,7 @@ export default async function handler(req, res) {
         const value = sanitizeValue(op.value);
         validateSection(path, value);
         patch[path] = { v: value, at: now, by: session.n };
+        contentChanged = true;
         continue;
       }
 
@@ -106,6 +108,7 @@ export default async function handler(req, res) {
 
       // 2) Log pendampingan pemuda: semua peran boleh menambah; hapus hanya pemilik/koordinator
       if (root === 'shepherdingLogs') {
+        if (session.r === 'peserta') throw fail(403, 'Log pendampingan khusus tim pelayanan.');
         const existing = await fbGet(`${STATE_PATH}/shepherdingLogs/${key}`);
         if (op.value === null) {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
@@ -145,6 +148,7 @@ export default async function handler(req, res) {
           if (isSafeKey(itemKey) && checked === true) clean[itemKey] = true;
         }
         patch[`customState/${key}`] = clean;
+        contentChanged = true;
         continue;
       }
 
@@ -188,6 +192,8 @@ export default async function handler(req, res) {
       patch[`activity/${noteEntry.id}`] = noteEntry;
     }
     patch['meta/updatedAt'] = now;
+    // Penanda ringan untuk peserta (sinkron hemat): hanya berubah bila konten berubah
+    if (contentChanged) patch['meta/contentAt'] = now;
 
     // Cabut sesi dulu, baru hapus dari daftar (agar heartbeat anggota tsb. tidak menambahkannya lagi)
     for (const mk of revokes) await revokeMember(mk);

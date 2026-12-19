@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ShieldCheck, Music, Store, CalendarClock, Users, MessageSquare, Camera, Share2, Activity, Presentation, Plus, Trash2, Copy } from 'lucide-react';
+import { ShieldCheck, Music, Store, CalendarClock, Users, MessageSquare, Camera, Share2, Activity, Presentation, Plus, Trash2, Copy, HeartHandshake } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
   Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, Select, AccessBadge, CheckRow, CommitInput, EditToggle, Modal, EmptyState, PageHeader, Progress
@@ -100,7 +100,7 @@ function MinistryCard({ icon, gradient, title, subtitle, section, children, edit
 }
 
 export default function FttiView() {
-  const { shared, store, metrics, openSync, openHymn, toast, role } = useApp();
+  const { shared, store, metrics, openSync, openHymn, toast, role, go, openAdmin } = useApp();
   const m = shared.ministry;
   const [edit, setEdit] = useState({});
   const [reportOpen, setReportOpen] = useState(false);
@@ -118,6 +118,9 @@ export default function FttiView() {
         subtitle={`Login sebagai ${role.label} • Progres total ${metrics.ministryPct}% (${metrics.minDone}/${metrics.minTotal})`}
         actions={
           <>
+            <Btn variant="warning" icon={HeartHandshake} onClick={() => (role.id === 'koordinator' ? openAdmin('minat') : go('ftti', 'minat'))}>
+              {role.id === 'koordinator' ? 'Rekap Minat FTTI' : 'Kartu Minat FTTI'}
+            </Btn>
             <Btn variant="ghost" icon={Activity} onClick={openSync}>
               Log Live
             </Btn>

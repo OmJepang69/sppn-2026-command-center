@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Wand2, Palette, Megaphone, LayoutGrid, KeyRound, Cloud, Database, Save, Plus, Trash2, ListChecks, Info, Link2, ArrowUp, ArrowDown, Copy, Download,
-  Upload, RotateCcw, ShieldCheck, Lock, Unlock, CheckCircle2, AlertTriangle, Eye
+  Upload, RotateCcw, ShieldCheck, Lock, Unlock, CheckCircle2, AlertTriangle, Eye, HeartHandshake, Loader2
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
@@ -14,6 +14,7 @@ import { cx, uid, moveItem, copyToClipboard, downloadFile, safeJsonParse } from 
 import { isSafeUrl, ROLE_LABELS } from '../../shared/permissions.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
+const InterestAdmin = lazy(() => import('./InterestAdmin.jsx'));
 
 // ============================================================================
 // TAB 1 — Tampilan, Tema & Pengumuman Global
@@ -101,13 +102,17 @@ function EventTab() {
             <ListEditor
               items={draft.countdowns}
               onChange={(v) => set('countdowns', v)}
-              newItem={() => ({ id: uid('cd'), label: 'Kloter Baru', date: '2026-12-24T09:00', info: '' })}
+              newItem={() => ({ id: uid('cd'), label: 'Kloter Baru', date: '2026-12-24T09:00', info: '', audience: 'all' })}
               addLabel="Tambah Hitung Mundur"
               renderEdit={(c, patch) => (
                 <div className="grid gap-2 sm:grid-cols-2">
                   <TextInput value={c.label} placeholder="Label" onChange={(e) => patch({ label: e.target.value })} />
                   <TextInput type="datetime-local" value={c.date} onChange={(e) => patch({ date: e.target.value })} />
-                  <TextInput className="sm:col-span-2" value={c.info} placeholder="Keterangan" onChange={(e) => patch({ info: e.target.value })} />
+                  <TextInput value={c.info} placeholder="Keterangan" onChange={(e) => patch({ info: e.target.value })} />
+                  <Select value={c.audience || 'all'} onChange={(e) => patch({ audience: e.target.value })} aria-label="Ditampilkan untuk">
+                    <option value="all">Tampil untuk semua</option>
+                    <option value="team">Khusus tim pelayanan</option>
+                  </Select>
                 </div>
               )}
             />
@@ -260,7 +265,7 @@ function MenusTab({ focusId }) {
   }, [selectedId, shared.customMenus]);
 
   const createMenu = () => {
-    const m = { id: uid('menu').replace(/[^A-Za-z0-9_-]/g, ''), name: 'Menu Baru', icon: 'Star', color: 'indigo', description: '', editRoles: [], blocks: [newBlock('info')] };
+    const m = { id: uid('menu').replace(/[^A-Za-z0-9_-]/g, ''), name: 'Menu Baru', icon: 'Star', color: 'indigo', description: '', editRoles: [], visibleTo: 'team', blocks: [newBlock('info')] };
     setDraft(m);
     setSelectedId('__new__');
     lastLoaded.current = '__new__';
@@ -359,6 +364,17 @@ function MenusTab({ focusId }) {
                     />
                   ))}
                 </div>
+              </div>
+              <div className="mt-4">
+                <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">Siapa yang dapat melihat menu ini?</div>
+                <Segmented
+                  value={draft.visibleTo === 'team' ? 'team' : 'all'}
+                  onChange={(v) => setD('visibleTo', v)}
+                  options={[
+                    { id: 'team', label: 'Khusus Tim Pelayanan' },
+                    { id: 'all', label: 'Tim + Peserta Umum' }
+                  ]}
+                />
               </div>
               <div className="mt-4">
                 <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">Peran yang boleh mengisi Checklist Tim (selain Koordinator)</div>
@@ -703,6 +719,7 @@ export default function AdminStudio({ tab, params }) {
         options={[
           { id: 'event', label: 'Tampilan & Pengumuman', icon: Palette },
           { id: 'menus', label: 'Menu Kustom', icon: LayoutGrid },
+          { id: 'minat', label: 'Minat FTTI', icon: HeartHandshake },
           { id: 'access', label: 'PIN & Akses', icon: KeyRound },
           { id: 'cloud', label: 'Cloud & Keamanan', icon: Cloud },
           { id: 'data', label: 'Data & Backup', icon: Database }
@@ -710,6 +727,17 @@ export default function AdminStudio({ tab, params }) {
       />
       {current === 'event' && <EventTab />}
       {current === 'menus' && <MenusTab focusId={params?.menuId} />}
+      {current === 'minat' && (
+        <Suspense
+          fallback={
+            <Glass className="flex items-center justify-center gap-2 p-10 text-slate-500">
+              <Loader2 className="h-5 w-5 animate-spin" /> Memuat...
+            </Glass>
+          }
+        >
+          <InterestAdmin />
+        </Suspense>
+      )}
       {current === 'access' && <AccessTab />}
       {current === 'cloud' && <CloudTab />}
       {current === 'data' && <DataTab />}
