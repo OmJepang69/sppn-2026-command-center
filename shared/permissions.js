@@ -35,7 +35,9 @@ export const SECTION_EDITORS = {
   'ministry/cornerRoster': ['corner'],
   'ministry/camera': ['kamera'],
   'ministry/testimonies': ['kesaksian'],
-  hymnsPpt: ['musik']
+  hymnsPpt: ['musik'],
+  prayer: [],
+  interestForm: []
 };
 
 export const SECTION_KEYS = Object.keys(SECTION_EDITORS);
@@ -59,7 +61,9 @@ export const SECTION_TYPES = {
   'ministry/cornerRoster': 'array',
   'ministry/camera': 'object',
   'ministry/testimonies': 'array',
-  hymnsPpt: 'array'
+  hymnsPpt: 'array',
+  prayer: 'object',
+  interestForm: 'object'
 };
 
 // Batas ukuran per bagian (byte JSON) — mencegah penyalahgunaan kuota database

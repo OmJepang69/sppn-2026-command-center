@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
-  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, EmptyState, CheckRow, useDraft
+  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, Modal, EmptyState, CheckRow, useDraft, BusOnlyBadge, BusOnlyToggle
 } from '../components/ui.jsx';
 import { SCHEDULE_CATEGORIES, GROUP_STUDY_PHASES, AUDIENCE_LABELS } from '../data/defaults.js';
 import { scheduleFor } from '../lib/audience.js';
@@ -71,6 +71,9 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
             ))}
           </Select>
         </Field>
+        <div className="sm:col-span-2">
+          <BusOnlyToggle id="agenda-busonly" checked={draft.busOnly} onChange={(v) => set('busOnly', v)} />
+        </div>
         <Field label="Kategori">
           <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
             {Object.entries(SCHEDULE_CATEGORIES).map(([k, v]) => (
@@ -267,6 +270,7 @@ export function ScheduleView() {
                     {st === 'active' && <Pill className="bg-amber-500 text-white">BERJALAN</Pill>}
                     {!isPeserta && item.audience === 'team' && <Pill className="bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
                     {!isPeserta && item.audience === 'peserta' && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Versi Peserta</Pill>}
+                    {item.busOnly && <BusOnlyBadge />}
                   </div>
                   <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{item.title}</h3>
                   {item.detail && (

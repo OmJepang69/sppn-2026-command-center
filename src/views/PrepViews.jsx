@@ -7,8 +7,11 @@ import {
 import RichText, { stripBullet } from '../components/RichText.jsx';
 import { useApp } from '../context.js';
 import {
-  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, CheckRow, EditToggle, ListEditor, StringListEditor, Progress, EmptyState, CommitInput
+  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, CheckRow, EditToggle, ListEditor, StringListEditor, Progress, EmptyState, CommitInput,
+  BusOnlyBadge, BusOnlyToggle
 } from '../components/ui.jsx';
+import BusFinder, { BusGroupAsk } from '../components/BusFinder.jsx';
+import { DEFAULT_BUS_SHEETS } from '../../shared/bus.js';
 import { cx, uid, copyToClipboard, waDigits, telHref } from '../lib/utils.js';
 import { isSafeUrl } from '../../shared/permissions.js';
 import { PROHIBITED_WARNING } from '../data/defaults.js';
@@ -322,7 +325,8 @@ const KLOTER_TONES = {
 };
 
 export function TransportView() {
-  const { shared, store, toast, isPeserta } = useApp();
+  const { shared, store, toast, isPeserta, personal, update } = useApp();
+  const busGroup = personal.busGroup;
   const bus = useCardDraft(shared.transport);
   const loc = useCardDraft(shared.location);
   const contacts = useCardDraft(shared.contacts);
@@ -330,6 +334,35 @@ export function TransportView() {
 
   return (
     <div className="columns-1 gap-5 lg:columns-2">
+      {/* BUS SAYA — rombongan bus dari Jakarta */}
+      <Glass className="mb-5 break-inside-avoid p-5 sm:p-6">
+        <CardHeader
+          icon={Bus}
+          gradient="from-amber-400 to-orange-600"
+          title={isPeserta ? 'Bus Saya' : 'Cari Pembagian Bus Peserta'}
+          subtitle={isPeserta ? 'Khusus yang berangkat dengan rombongan bus dari Jakarta' : 'Dari spreadsheet panitia • hanya nama, hall & bus'}
+        />
+        {!isPeserta || busGroup === 'jakarta' ? (
+          <>
+            <BusFinder className="mt-4" />
+            {isPeserta && (
+              <button type="button" onClick={() => update('busGroup', 'other')} className="mt-3 text-sm font-semibold text-slate-500 underline-offset-4 hover:underline dark:text-slate-400">
+                Saya tidak ikut rombongan bus Jakarta
+              </button>
+            )}
+          </>
+        ) : busGroup === 'other' ? (
+          <div className="mt-4 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+            <p>Anda tercatat <b>tidak ikut</b> rombongan bus dari Jakarta, sehingga jadwal & info bus tersebut disembunyikan.</p>
+            <Btn size="sm" variant="warning" icon={Bus} onClick={() => update('busGroup', 'jakarta')}>
+              Saya ikut rombongan bus
+            </Btn>
+          </div>
+        ) : (
+          <BusGroupAsk className="mt-4" />
+        )}
+      </Glass>
+
       {/* BUS */}
       <Glass className="mb-5 break-inside-avoid p-5 sm:p-6">
         <CardHeader
@@ -346,6 +379,12 @@ export function TransportView() {
               </Field>
               <Field label="Teks Tombol Link">
                 <TextInput value={bus.draft.busLinkLabel} onChange={(e) => bus.setDraft((d) => ({ ...d, busLinkLabel: e.target.value }))} />
+              </Field>
+              <Field label="Spreadsheet: tab daftar peserta bus" hint="Salin link tab (berisi #gid=...). Kosong = bawaan.">
+                <TextInput value={bus.draft.busSheetPeserta || ''} placeholder={DEFAULT_BUS_SHEETS.peserta} onChange={(e) => bus.setDraft((d) => ({ ...d, busSheetPeserta: e.target.value }))} />
+              </Field>
+              <Field label="Spreadsheet: tab rekap bus" hint="Kolom: Bus, Titik Kumpul, Rincian, PIC, Keterangan.">
+                <TextInput value={bus.draft.busSheetRekap || ''} placeholder={DEFAULT_BUS_SHEETS.rekap} onChange={(e) => bus.setDraft((d) => ({ ...d, busSheetRekap: e.target.value }))} />
               </Field>
             </div>
             <ListEditor
@@ -367,6 +406,7 @@ export function TransportView() {
                     <option value="all">Tampil untuk semua (tim + peserta)</option>
                     <option value="team">Khusus tim pelayanan</option>
                   </Select>
+                  <BusOnlyToggle id={`busonly-${k.id}`} checked={k.busOnly} onChange={(v) => patch({ busOnly: v })} />
                   <TextArea rows={3} value={k.lines.join('\n')} placeholder="Satu baris per poin" onChange={(e) => patch({ lines: e.target.value.split('\n') })} />
                 </>
               )}
@@ -378,6 +418,10 @@ export function TransportView() {
               icon={Save}
               onClick={() => {
                 if (bus.draft.busLink && !isSafeUrl(bus.draft.busLink)) return toast('Link harus diawali https://');
+                for (const k of ['busSheetPeserta', 'busSheetRekap']) {
+                  const v = String(bus.draft[k] || '').trim();
+                  if (v && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(v)) return toast('Link spreadsheet harus link Google Spreadsheet (docs.google.com/spreadsheets/...).');
+                }
                 store.commit('transport', { ...bus.draft, kloters: bus.draft.kloters.map((k) => ({ ...k, lines: k.lines.filter((l) => l.trim()) })) }, 'Memperbarui info Bus & Kloter');
                 bus.stop();
               }}
@@ -402,6 +446,7 @@ export function TransportView() {
                     </span>
                     <div className={cx('min-w-0 flex-1 text-[15px] font-black leading-snug', TONES[k.tone] || TONES.sky)}>{k.title}</div>
                     {!isPeserta && k.audience === 'team' && <Pill className="shrink-0 bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
+                    {k.busOnly && <BusOnlyBadge className="shrink-0" />}
                   </div>
                   <ol className="relative mx-4 mb-4 mt-3 space-y-2.5 border-l-2 border-dashed border-slate-300/70 pl-5 dark:border-white/15">
                     {k.lines.map((l, i) => {

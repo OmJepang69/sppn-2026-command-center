@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeShared, setIn, splitPath } from '../lib/normalize.js';
 import { readLocal, writeLocal, removeLocal, uid } from '../lib/utils.js';
 import { canEditSection, canEditCustomMenuState, memberKeyOf, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
+import { validateInterest } from '../../shared/forms.js';
 import { DEFAULT_SHARED } from '../data/defaults.js';
 
 const LS_DOC = (mode) => `sppn_v3_doc_${mode}`;
@@ -718,7 +719,7 @@ export function useTeamStore({ notify }) {
 
   // ---------- Minat Persembahan Diri (FTTI) — data pribadi, tidak masuk node publik ----------
   const interestApi = useCallback(
-    async (method, body) => {
+    async (method, body, form) => {
       const s = sessionRef.current;
       if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
       if (mode === 'secure') {
@@ -752,17 +753,44 @@ export function useTeamStore({ notify }) {
         return { ok: true };
       }
       const year = new Date().getFullYear();
+      let data;
+      try {
+        if (form && !form.enabled) return { ok: false, error: 'Formulir minat sedang ditutup oleh panitia.' };
+        data = validateInterest(body.data, form, year);
+      } catch (e) {
+        return { ok: false, error: e.message };
+      }
       const existing = body?.id ? all[body.id] : null;
       const id = existing ? existing.id : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
       const regYear = existing?.regYear || year;
-      const item = { ...body.data, id, regYear, cardNo: `FTTI-${regYear}-${id.slice(-5).toUpperCase()}`, by: s.name, roleId: s.roleId, at: existing?.at || Date.now(), updatedAt: Date.now() };
+      const item = { ...data, id, regYear, cardNo: `FTTI-${regYear}-${id.slice(-5).toUpperCase()}`, by: s.name, roleId: s.roleId, at: existing?.at || Date.now(), updatedAt: Date.now() };
       all[id] = item;
       writeLocal(LS_INTEREST, all);
       return { ok: true, item };
     },
     [mode]
   );
-  const submitInterest = useCallback((data, id) => interestApi('POST', { id: id || undefined, data }), [interestApi]);
+  // Pembagian bus rombongan Jakarta (dibaca server dari spreadsheet panitia; tanpa nomor telepon)
+  const fetchBus = useCallback(
+    async (q = '') => {
+      const s = sessionRef.current;
+      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+      if (mode !== 'secure') return { ok: false, error: 'Pencarian bus tersedia saat aplikasi tersambung ke server.' };
+      try {
+        const res = await fetch(`/api/bus${q ? `?q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}` } });
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          setSession(null);
+          notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+        }
+        return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || 'Data bus belum dapat dimuat.' };
+      } catch {
+        return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+      }
+    },
+    [mode]
+  );
+  const submitInterest = useCallback((data, id, form) => interestApi('POST', { id: id || undefined, data }, form), [interestApi]);
   const listInterest = useCallback(() => interestApi('GET'), [interestApi]);
   const deleteInterest = useCallback((id) => interestApi('POST', { action: 'delete', id }), [interestApi]);
 
@@ -913,6 +941,7 @@ export function useTeamStore({ notify }) {
     clearActivity,
     removeMember,
     submitInterest,
+    fetchBus,
     listInterest,
     deleteInterest,
     canEdit,

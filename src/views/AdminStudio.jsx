@@ -1,11 +1,11 @@
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   Wand2, Palette, Megaphone, LayoutGrid, KeyRound, Cloud, Database, Save, Plus, Trash2, ListChecks, Info, Link2, ArrowUp, ArrowDown, Copy, Download,
-  Upload, RotateCcw, ShieldCheck, Lock, Unlock, CheckCircle2, AlertTriangle, Eye, HeartHandshake, Loader2
+  Upload, RotateCcw, ShieldCheck, Lock, Unlock, CheckCircle2, AlertTriangle, Eye, HeartHandshake, Loader2, Heart
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
-  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, ListEditor, StringListEditor, Segmented, EmptyState, PageHeader, GradIcon
+  Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, ListEditor, StringListEditor, Segmented, EmptyState, PageHeader, GradIcon, BusOnlyToggle
 } from '../components/ui.jsx';
 import { APP_THEMES, TEAM_ROLES } from '../data/defaults.js';
 import { ICONS, MENU_COLORS, iconByName, gradientOf } from '../components/icons.js';
@@ -15,6 +15,7 @@ import { isSafeUrl, ROLE_LABELS } from '../../shared/permissions.js';
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const InterestAdmin = lazy(() => import('./InterestAdmin.jsx'));
+const PrayerAdmin = lazy(() => import('./PrayerAdmin.jsx'));
 
 // ============================================================================
 // TAB 1 — Tampilan, Tema & Pengumuman Global
@@ -113,6 +114,9 @@ function EventTab() {
                     <option value="all">Tampil untuk semua</option>
                     <option value="team">Khusus tim pelayanan</option>
                   </Select>
+                  <div className="sm:col-span-2">
+                    <BusOnlyToggle id={`cd-busonly-${c.id}`} checked={c.busOnly} onChange={(v) => patch({ busOnly: v })} />
+                  </div>
                 </div>
               )}
             />
@@ -720,6 +724,7 @@ export default function AdminStudio({ tab, params }) {
           { id: 'event', label: 'Tampilan & Pengumuman', icon: Palette },
           { id: 'menus', label: 'Menu Kustom', icon: LayoutGrid },
           { id: 'minat', label: 'Minat FTTI', icon: HeartHandshake },
+          { id: 'doa', label: 'Doa Harian', icon: Heart },
           { id: 'access', label: 'PIN & Akses', icon: KeyRound },
           { id: 'cloud', label: 'Cloud & Keamanan', icon: Cloud },
           { id: 'data', label: 'Data & Backup', icon: Database }
@@ -727,7 +732,7 @@ export default function AdminStudio({ tab, params }) {
       />
       {current === 'event' && <EventTab />}
       {current === 'menus' && <MenusTab focusId={params?.menuId} />}
-      {current === 'minat' && (
+      {(current === 'minat' || current === 'doa') && (
         <Suspense
           fallback={
             <Glass className="flex items-center justify-center gap-2 p-10 text-slate-500">
@@ -735,7 +740,7 @@ export default function AdminStudio({ tab, params }) {
             </Glass>
           }
         >
-          <InterestAdmin />
+          {current === 'minat' ? <InterestAdmin /> : <PrayerAdmin />}
         </Suspense>
       )}
       {current === 'access' && <AccessTab />}

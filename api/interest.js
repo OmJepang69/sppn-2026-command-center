@@ -3,10 +3,20 @@
 //   POST { action:'delete', id } : Koordinator menghapus satu data
 //   GET                          : Koordinator mengambil seluruh data (rekap/CSV)
 // Data pribadi disimpan di node PRIVAT (tidak bisa dibaca publik). Foto TIDAK dikirim ke server.
-import { allowMethods, send, readJsonBody, requireSession, fbGet, fbPatch, fbPut, ROOM, isSafeKey, newId, clientIp } from './_lib/core.js';
+import { allowMethods, send, readJsonBody, requireSession, fbGet, fbPatch, fbPut, ROOM, STATE_PATH, isSafeKey, newId, clientIp } from './_lib/core.js';
+import { validateInterest, normInterestForm } from '../shared/forms.js';
+
+// Konfigurasi formulir (diatur Koordinator di Admin Studio) — cache singkat per instance
+let formCache = { at: 0, form: null };
+async function loadForm() {
+  if (formCache.form && Date.now() - formCache.at < 20_000) return formCache.form;
+  const wrapped = await fbGet(`${STATE_PATH}/interestForm`);
+  const form = normInterestForm(wrapped && typeof wrapped === 'object' ? wrapped.v : undefined);
+  formCache = { at: Date.now(), form };
+  return form;
+}
 
 const PATH = `sppn_v3_private/${ROOM}/interest`;
-const EDUCATION = ['smp', 'sma', 'kuliah', 'kerja', 'lainnya'];
 
 // Batas laju sederhana per anggota & per IP (per instance)
 const hits = new Map();
@@ -16,40 +26,6 @@ function limited(key, max, windowMs) {
   list.push(now);
   hits.set(key, list);
   return list.length > max;
-}
-
-function fail(status, message) {
-  return Object.assign(new Error(message), { status });
-}
-
-const clean = (v, max) =>
-  String(v ?? '')
-    .replace(/[\u0000-\u001f\u007f<>]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
-
-function validate(input) {
-  const d = input && typeof input === 'object' ? input : {};
-  const year = new Date().getFullYear();
-  const name = clean(d.name, 80);
-  const local = clean(d.local, 80);
-  const gender = d.gender === 'saudari' ? 'saudari' : d.gender === 'saudara' ? 'saudara' : '';
-  const education = EDUCATION.includes(d.education) ? d.education : '';
-  const trainingYear = Number.parseInt(d.trainingYear, 10);
-  const wa = String(d.wa ?? '').replace(/\D/g, '').replace(/^0/, '62');
-  const joinCO = education === 'sma' && d.joinCO === true;
-  if (name.length < 2) throw fail(400, 'Nama lengkap minimal 2 huruf.');
-  if (local.length < 2) throw fail(400, 'Asal lokal wajib diisi.');
-  if (!gender) throw fail(400, 'Pilih Saudara atau Saudari.');
-  if (!education) throw fail(400, 'Pilih jenjang pendidikan/pekerjaan.');
-  if (!Number.isInteger(trainingYear) || trainingYear < year || trainingYear > year + 15) {
-    throw fail(400, `Tahun masuk pelatihan harus antara ${year} dan ${year + 15}.`);
-  }
-  if (wa && (wa.length < 9 || wa.length > 15)) throw fail(400, 'Nomor WhatsApp tidak valid.');
-  if (joinCO && !wa) throw fail(400, 'Nomor WhatsApp wajib diisi untuk bergabung dengan grup Consecrated Ones.');
-  if (d.consent !== true) throw fail(400, 'Persetujuan pengiriman data wajib dicentang.');
-  return { name, local, gender, education, trainingYear, wa, joinCO };
 }
 
 export default async function handler(req, res) {
@@ -70,7 +46,7 @@ export default async function handler(req, res) {
       return send(res, 200, { items });
     }
 
-    const body = await readJsonBody(req, 20_000);
+    const body = await readJsonBody(req, 40_000);
 
     if (body.action === 'delete') {
       if (!isAdmin) return send(res, 403, { error: 'Hanya Koordinator yang dapat menghapus data minat.' });
@@ -83,7 +59,9 @@ export default async function handler(req, res) {
       return send(res, 429, { error: 'Terlalu banyak pengiriman. Coba lagi nanti.' });
     }
 
-    const data = validate(body.data);
+    const form = await loadForm();
+    if (!form.enabled) return send(res, 403, { error: 'Formulir minat sedang ditutup oleh panitia.' });
+    const data = validateInterest(body.data, form);
     let existing = null;
     if (body.id !== undefined && body.id !== null && body.id !== '') {
       if (!isSafeKey(body.id)) return send(res, 400, { error: 'ID tidak valid.' });

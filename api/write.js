@@ -24,6 +24,10 @@ import {
   pruneRevoked
 } from './_lib/core.js';
 import { migrateTeamData, pruneTeamData, writePresence } from './_lib/team.js';
+import { normPrayer, normInterestForm } from '../shared/forms.js';
+
+// Bagian berkonfigurasi: disimpan dalam bentuk yang sudah dinormalisasi (sumber kebenaran sama dengan klien)
+const SECTION_NORMALIZERS = { prayer: normPrayer, interestForm: normInterestForm };
 
 const MAX_OPS = 25;
 
@@ -95,7 +99,8 @@ export default async function handler(req, res) {
         if (!canEditSection(session.r, path)) {
           throw fail(403, `Peran ${ROLE_LABELS[session.r]} tidak berhak mengubah bagian ini.`);
         }
-        const value = sanitizeValue(op.value);
+        let value = sanitizeValue(op.value);
+        if (SECTION_NORMALIZERS[path] && value && typeof value === 'object' && !Array.isArray(value)) value = SECTION_NORMALIZERS[path](value);
         validateSection(path, value);
         patch[path] = { v: value, at: now, by: session.n };
         contentChanged = true;

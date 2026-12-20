@@ -7,6 +7,7 @@ import {
 import { useApp } from '../context.js';
 import { Glass, GradIcon, Btn, CardHeader, Pill } from '../components/ui.jsx';
 import RichText from '../components/RichText.jsx';
+import BusFinder, { BusGroupAsk } from '../components/BusFinder.jsx';
 import { useTick } from '../components/ActivityFeed.jsx';
 import { Countdown, ProfileCard, PrayerCard } from './HomeView.jsx';
 import { nextAgendaByTime } from '../lib/audience.js';
@@ -26,7 +27,8 @@ export default function PesertaHome() {
   const now = useTick(60_000);
   const next = useMemo(() => nextAgendaByTime(shared.schedule, event.days, now), [shared.schedule, event.days, now]);
   const interest = personal.interest;
-  const busKloter = transport.kloters[0];
+  const busGroup = personal.busGroup;
+  const arrive = shared.schedule.find((s) => /tiba di hall 1/i.test(s.title));
 
   const quick = [
     { icon: CalendarDays, gradient: 'from-sky-400 to-blue-600', title: 'Jadwal SPPN', sub: `${shared.schedule.length} agenda • 24–26 Des`, onClick: () => go('flow') },
@@ -134,23 +136,32 @@ export default function PesertaHome() {
       <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
         {/* BUS & LOKASI */}
         <Glass className="p-5 sm:p-6 lg:col-span-7">
-          <CardHeader icon={Bus} gradient="from-emerald-400 to-teal-600" title="Bus & Lokasi" subtitle="Jakarta ⇄ Bandung • 24–26 Desember 2026" />
-          {busKloter && (
-            <ul className="mt-4 space-y-2">
-              {busKloter.lines.map((l, i) => (
-                <li key={i} className="flex gap-2.5 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
-                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
-                  <span>
-                    <RichText text={l} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {transport.note && (
-            <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
-              <RichText text={transport.note} />
+          <CardHeader
+            icon={Bus}
+            gradient="from-emerald-400 to-teal-600"
+            title={busGroup === 'jakarta' ? 'Bus Saya & Lokasi' : 'Perjalanan & Lokasi'}
+            subtitle={busGroup === 'jakarta' ? 'Rombongan bus Jakarta ⇄ Bandung • 24–26 Des' : 'Hall 1 Bandung • 24–26 Desember 2026'}
+          />
+          {busGroup === 'jakarta' ? (
+            <>
+              <BusFinder className="mt-4" />
+              {transport.note && (
+                <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
+                  <RichText text={transport.note} />
+                </div>
+              )}
+            </>
+          ) : busGroup === 'other' ? (
+            <div className="mt-4 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+              <p>
+                Anda berangkat <b>mandiri / dari kota lain</b>. Mohon tiba di Hall 1 Bandung <b>{arrive?.time || 's.d. 16.00'} WIB (24 Des)</b> untuk daftar ulang.
+              </p>
+              <button type="button" onClick={() => update('busGroup', 'jakarta')} className="text-sm font-bold text-orange-600 underline-offset-4 hover:underline dark:text-orange-300">
+                Ternyata ikut rombongan bus dari Jakarta? Tampilkan info bus
+              </button>
             </div>
+          ) : (
+            <BusGroupAsk className="mt-4" />
           )}
           <div className="mt-4 flex items-start gap-2.5 text-[15px] text-slate-700 dark:text-slate-300">
             <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-rose-500" />
@@ -161,7 +172,7 @@ export default function PesertaHome() {
             </span>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {transport.busLink && (
+            {busGroup === 'jakarta' && transport.busLink && (
               <a
                 href={transport.busLink}
                 target="_blank"

@@ -1,9 +1,17 @@
 // Admin Studio → Minat FTTI: poster QR untuk dipindai peserta, rekap data minat, ekspor CSV.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, Download, Copy, RefreshCw, Trash2, FileSpreadsheet, Search, Users, GraduationCap, HeartHandshake, Loader2, Printer } from 'lucide-react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { QrCode, Copy, RefreshCw, Trash2, FileSpreadsheet, Search, Users, GraduationCap, HeartHandshake, Loader2, Printer, Settings2, ClipboardList } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import { useApp } from '../context.js';
-import { Glass, Btn, IconBtn, CardHeader, Pill, TextInput, EmptyState, Inset, Modal } from '../components/ui.jsx';
+import { Glass, Btn, IconBtn, CardHeader, Pill, TextInput, EmptyState, Inset, Modal, Segmented } from '../components/ui.jsx';
+import { answerColumns } from '../../shared/forms.js';
+
+const InterestFormEditor = lazy(() => import('./InterestFormEditor.jsx'));
+
+const QR_TARGETS = {
+  ftti: { hash: '#/ftti', label: 'Formulir Minat FTTI', title: 'MINAT FTTI', subtitle: 'Pelatihan Sepenuh Waktu Indonesia', caption: 'Masuk sebagai Peserta → isi data minat → unduh e-card Kartu Minat', file: 'poster-qr-minat-ftti.png', note: 'Peserta masuk lewat panel khusus peserta, lalu langsung diarahkan ke formulir Minat FTTI.' },
+  peserta: { hash: '#/peserta', label: 'Halaman Peserta', title: 'PANEL PESERTA', subtitle: 'Jadwal • Bus • Kidung & Materi • Persiapan', caption: 'Pindai → tulis nama → buka menu khusus peserta', file: 'poster-qr-peserta-sppn.png', note: 'Peserta masuk lewat panel khusus peserta (tanpa daftar tim/panitia) lalu ke Beranda peserta.' }
+};
 import { EDUCATION_LABELS } from '../lib/ecard.js';
 import { copyToClipboard, downloadFile, relativeTime } from '../lib/utils.js';
 
@@ -15,7 +23,7 @@ function qrSvg(text) {
 }
 
 // Poster QR siap cetak (PNG 1200×1600) — digambar di canvas
-async function posterPng(url, title) {
+async function posterPng(url, title, subtitle, caption) {
   const qr = qrcode(0, 'M');
   qr.addData(url);
   qr.make();
@@ -39,7 +47,7 @@ async function posterPng(url, title) {
   ctx.fillText(title, 600, 185);
   ctx.font = '600 36px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.fillText('Pelatihan Sepenuh Waktu Indonesia', 600, 250);
+  ctx.fillText(subtitle, 600, 250);
   const size = 760;
   const cell = Math.floor(size / (n + 8));
   const real = cell * (n + 8);
@@ -54,7 +62,7 @@ async function posterPng(url, title) {
   ctx.fillText('Pindai dengan kamera HP', 600, y0 + real + 90);
   ctx.font = '600 34px system-ui, sans-serif';
   ctx.fillStyle = '#334155';
-  ctx.fillText('Masuk sebagai Peserta → isi data minat → unduh e-card Kartu Minat', 600, y0 + real + 150);
+  ctx.fillText(caption, 600, y0 + real + 150);
   ctx.fillStyle = '#E8692E';
   ctx.font = '700 32px ui-monospace, monospace';
   ctx.fillText(url.replace(/^https?:\/\//, ''), 600, y0 + real + 215);
@@ -68,8 +76,34 @@ const csvCell = (v) => {
 };
 
 export default function InterestAdmin() {
-  const { store, toast } = useApp();
-  const url = `${window.location.origin}/#/ftti`;
+  const [view, setView] = useState('rekap');
+  return (
+    <div className="space-y-4">
+      <Segmented
+        options={[
+          { id: 'rekap', label: 'QR & Rekap', icon: ClipboardList },
+          { id: 'form', label: 'Atur Formulir', icon: Settings2 }
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      {view === 'form' ? (
+        <Suspense fallback={<EmptyState>Memuat editor formulir...</EmptyState>}>
+          <InterestFormEditor />
+        </Suspense>
+      ) : (
+        <InterestRecap />
+      )}
+    </div>
+  );
+}
+
+function InterestRecap() {
+  const { store, toast, shared } = useApp();
+  const form = shared.interestForm;
+  const [target, setTarget] = useState('ftti');
+  const qrInfo = QR_TARGETS[target];
+  const url = `${window.location.origin}/${qrInfo.hash}`;
   const svg = useMemo(() => qrSvg(url), [url]);
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -98,23 +132,25 @@ export default function InterestAdmin() {
     const all = items || [];
     return {
       total: all.length,
-      sma: all.filter((x) => x.education === 'sma').length,
+      sma: all.filter((x) => form.co.eligible.includes(x.education)).length,
       co: all.filter((x) => x.joinCO).length
     };
-  }, [items]);
+  }, [items, form]);
 
   const exportCsv = () => {
-    const header = ['No Kartu', 'Nama', 'Saudara/Saudari', 'Asal Lokal', 'Jenjang', 'Tahun Mendaftar', 'Tahun Masuk Pelatihan', 'Consecrated Ones', 'WhatsApp', 'Diisi Oleh', 'Tanggal'];
+    const extra = answerColumns(form, items);
+    const header = ['No Kartu', 'Nama', 'Saudara/Saudari', 'Asal Lokal', 'Jenjang', 'Tahun Mendaftar', 'Tahun Masuk Pelatihan', form.co.title, 'WhatsApp', ...extra.map((c) => c.label), 'Diisi Oleh', 'Tanggal'];
     const rows = (items || []).map((x) => [
       x.cardNo,
       x.name,
       x.gender === 'saudari' ? 'Saudari' : 'Saudara',
       x.local,
-      EDUCATION_LABELS[x.education] || x.education,
+      x.educationLabel || EDUCATION_LABELS[x.education] || x.education,
       x.regYear,
       x.trainingYear,
       x.joinCO ? 'Ya' : 'Tidak',
       x.wa,
+      ...extra.map((c) => (x.answers?.[c.id] === true ? 'Ya' : x.answers?.[c.id] ?? '')),
       x.by,
       new Date(x.updatedAt || x.at).toLocaleString('id-ID')
     ]);
@@ -123,12 +159,12 @@ export default function InterestAdmin() {
   };
 
   const downloadPoster = async () => {
-    const blob = await posterPng(url, 'MINAT FTTI');
+    const blob = await posterPng(url, qrInfo.title, qrInfo.subtitle, qrInfo.caption);
     if (!blob) return toast('Gagal membuat poster.');
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = u;
-    a.download = 'poster-qr-minat-ftti.png';
+    a.download = qrInfo.file;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -138,8 +174,14 @@ export default function InterestAdmin() {
   return (
     <div className="grid gap-5 xl:grid-cols-12">
       <Glass className="p-5 sm:p-6 xl:col-span-4">
-        <CardHeader icon={QrCode} gradient="from-amber-400 to-orange-600" title="QR Minat FTTI" subtitle="Cetak & pasang di FTT Corner. Peserta memindai dengan kamera HP." />
-        <div className="mx-auto mt-4 w-full max-w-[260px] rounded-3xl bg-white p-3 shadow-lg" aria-label="Kode QR menuju halaman Minat FTTI" dangerouslySetInnerHTML={{ __html: svg }} />
+        <CardHeader icon={QrCode} gradient="from-amber-400 to-orange-600" title="QR untuk Peserta" subtitle="Cetak & pasang di FTT Corner / meja registrasi. Peserta memindai dengan kamera HP." />
+        <Segmented
+          className="mt-3 w-full"
+          options={Object.entries(QR_TARGETS).map(([id, t]) => ({ id, label: t.label }))}
+          value={target}
+          onChange={setTarget}
+        />
+        <div className="mx-auto mt-4 w-full max-w-[260px] rounded-3xl bg-white p-3 shadow-lg" aria-label={`Kode QR menuju ${qrInfo.label}`} dangerouslySetInnerHTML={{ __html: svg }} />
         <div className="mt-3 break-all rounded-2xl bg-slate-500/10 px-3 py-2 text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{url}</div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <Btn variant="warning" icon={Printer} className="whitespace-nowrap px-3" onClick={downloadPoster}>
@@ -158,7 +200,10 @@ export default function InterestAdmin() {
           </Btn>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-          Saat dipindai, layar masuk otomatis memilih peran <b>Peserta</b>. Setelah masuk, peserta langsung diarahkan ke formulir Minat FTTI.
+          {qrInfo.note}
+        </p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          Tim pelayanan/panitia masuk lewat <b className="font-mono">{window.location.host}/#/tim</b> (panel tim tidak tampil di QR peserta).
         </p>
       </Glass>
 
@@ -180,8 +225,8 @@ export default function InterestAdmin() {
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {[
             [Users, 'Total Minat', stats.total],
-            [GraduationCap, 'Siswa SMA', stats.sma],
-            [HeartHandshake, 'Consecrated Ones', stats.co]
+            [GraduationCap, 'Jenjang Grup', stats.sma],
+            [HeartHandshake, form.co.title, stats.co]
           ].map(([Ic, l, v]) => (
             <Inset key={l} className="p-3 text-center">
               <Ic className="mx-auto h-5 w-5 text-orange-500" />
@@ -203,11 +248,22 @@ export default function InterestAdmin() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">{x.name}</span>
                   <Pill className="bg-slate-500/10 text-slate-600 dark:text-slate-300">{x.gender === 'saudari' ? 'Saudari' : 'Saudara'}</Pill>
-                  {x.joinCO && <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">Consecrated Ones</Pill>}
+                  {x.joinCO && <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">{form.co.title}</Pill>}
                 </div>
                 <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
-                  Lokal {x.local} • {EDUCATION_LABELS[x.education]} • Daftar {x.regYear} → Pelatihan <b>{x.trainingYear}</b>
+                  Lokal {x.local} • {x.educationLabel || EDUCATION_LABELS[x.education] || x.education} • Daftar {x.regYear} → Pelatihan <b>{x.trainingYear}</b>
                 </div>
+                {x.answers && Object.keys(x.answers).length > 0 && (
+                  <div className="mt-1 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    {answerColumns(form, [x])
+                      .filter((c) => x.answers[c.id] !== undefined)
+                      .map((c) => (
+                        <div key={c.id} className="line-clamp-2">
+                          <b>{c.label}:</b> {x.answers[c.id] === true ? 'Ya' : String(x.answers[c.id])}
+                        </div>
+                      ))}
+                  </div>
+                )}
                 <div className="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                   {x.cardNo}
                   {x.wa ? ` • WA ${x.wa}` : ''} • {relativeTime(x.updatedAt || x.at)}

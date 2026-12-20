@@ -6,6 +6,7 @@ import { useApp } from '../context.js';
 import { Glass, GradIcon, Btn, CardHeader, TextInput, Select, Field, Pill, Inset, EmptyState } from '../components/ui.jsx';
 import { countdownTo, cx, relativeTime, uid } from '../lib/utils.js';
 import { ROLE_LABELS } from '../../shared/permissions.js';
+import { prayerChecked } from '../../shared/forms.js';
 import ActivityFeed from '../components/ActivityFeed.jsx';
 import { countOnline } from './MembersView.jsx';
 
@@ -49,7 +50,10 @@ export function Countdown({ event, personal, update }) {
           ))}
         </div>
       )}
-      <div className="mt-2 text-xs font-semibold text-white/75">{current.info}</div>
+      <div className="mt-2 text-xs font-semibold text-white/75">
+        {current.info}
+        {current.busOnly && ' • khusus rombongan bus dari Jakarta'}
+      </div>
     </div>
   );
 }
@@ -222,39 +226,80 @@ export function ProfileCard({ className = '' }) {
 }
 
 export function PrayerCard({ className = '' }) {
-  const { personal, update, metrics } = useApp();
+  const { personal, update, metrics, shared, store, go } = useApp();
+  const pr = shared.prayer;
+  const isAdmin = store.session?.roleId === 'koordinator';
   const [newPrayer, setNewPrayer] = useState('');
+  const toggle = (dayId, itemId) =>
+    update('prayerChecks', (m) => {
+      const cur = prayerChecked(personal, dayId, itemId);
+      return { ...(m || {}), [dayId]: { ...(m?.[dayId] || {}), [itemId]: !cur } };
+    });
   return (
       <Glass className={cx('p-5 sm:p-6', className)}>
         <CardHeader
           icon={Heart}
           gradient="from-pink-500 to-rose-600"
-          title="Beban Doa Harian"
-          subtitle="Tandai setiap hari: Dipimpin oleh Roh & Iblis tidak ada tumpuan."
-          right={<Pill className="bg-rose-500/15 text-rose-600 dark:text-rose-300">{metrics.prayerPct}%</Pill>}
+          title={pr.title}
+          subtitle={pr.subtitle}
+          right={
+            <div className="flex items-center gap-1.5">
+              {isAdmin && (
+                <Btn size="sm" variant="ghost" onClick={() => go('admin', 'doa')}>
+                  Atur
+                </Btn>
+              )}
+              <Pill className="bg-rose-500/15 text-rose-600 dark:text-rose-300">{metrics.prayerPct}%</Pill>
+            </div>
+          }
         />
+        {pr.topics.length > 0 && (
+          <div className="mt-4 space-y-1.5" aria-label="Beban doa bersama">
+            {pr.topics.map((t) => {
+              const done = Boolean(personal.prayedTopics?.[t.id]);
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => update('prayedTopics', (m) => ({ ...(m || {}), [t.id]: !done }))}
+                  className={cx(
+                    'flex w-full items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-[15px] leading-snug transition',
+                    done
+                      ? 'border-emerald-400/40 bg-emerald-500/10 text-slate-500 dark:text-slate-400'
+                      : 'border-rose-300/50 bg-rose-500/5 text-slate-800 hover:bg-rose-500/10 dark:border-rose-400/20 dark:text-slate-100'
+                  )}
+                >
+                  {done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />}
+                  <span className={done ? 'line-through' : ''}>{t.text}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="mt-4 space-y-2">
-          {personal.prayerDays.map((d) => (
-            <Inset key={d.day} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+          {pr.days.map((d) => (
+            <Inset key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
               <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100">{d.label}</span>
               <div className="flex flex-wrap gap-2">
-                {[
-                  ['ledBySpirit', 'Dipimpin Roh'],
-                  ['noFoothold', 'Iblis Tanpa Tumpuan']
-                ].map(([field, label]) => (
-                  <button
-                    key={field}
-                    onClick={() => update('prayerDays', (list) => list.map((x) => (x.day === d.day ? { ...x, [field]: !x[field] } : x)))}
-                    className={cx(
-                      'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition',
-                      d[field]
-                        ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md'
-                        : 'border border-slate-200 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
-                    )}
-                  >
-                    {d[field] ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {label}
-                  </button>
-                ))}
+                {pr.items.map((it) => {
+                  const on = prayerChecked(personal, d.id, it.id);
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggle(d.id, it.id)}
+                      className={cx(
+                        'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition',
+                        on
+                          ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-md'
+                          : 'border border-slate-200 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                      )}
+                    >
+                      {on ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {it.label}
+                    </button>
+                  );
+                })}
               </div>
             </Inset>
           ))}

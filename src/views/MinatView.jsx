@@ -5,7 +5,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info } from 'lucide-react';
 import { useApp } from '../context.js';
-import { Glass, Btn, CardHeader, Pill, TextInput, Select, Field, Inset } from '../components/ui.jsx';
+import { Glass, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Inset } from '../components/ui.jsx';
+import { validateInterest } from '../../shared/forms.js';
 import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName } from '../lib/ecard.js';
 import { cx, readLocal, writeLocal, removeLocal } from '../lib/utils.js';
 
@@ -37,7 +38,9 @@ function Check({ checked, onChange, children, id }) {
 }
 
 export default function MinatView() {
-  const { personal, update, store, toast, isPeserta, go } = useApp();
+  const { personal, update, store, toast, isPeserta, go, shared } = useApp();
+  const cfg = shared.interestForm;
+  const L = cfg.labels;
   const saved = personal.interest || null;
   const year = new Date().getFullYear();
   const [editing, setEditing] = useState(!saved?.item);
@@ -57,11 +60,17 @@ export default function MinatView() {
       trainingYear: String(it?.trainingYear || year + 1),
       wa: it?.wa || '',
       joinCO: Boolean(it?.joinCO),
+      answers: it?.answers && typeof it.answers === 'object' ? { ...it.answers } : {},
       consent: false
     };
   });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const years = useMemo(() => Array.from({ length: 11 }, (_, i) => year + i), [year]);
+  const setAnswer = (id, v) => setForm((f) => ({ ...f, answers: { ...f.answers, [id]: v } }));
+  const years = useMemo(() => Array.from({ length: cfg.yearSpan + 1 }, (_, i) => year + i), [year, cfg.yearSpan]);
+  const coEligible = cfg.co.enabled && cfg.co.eligible.includes(form.education);
+  const joinCO = coEligible && form.joinCO;
+  const waLabel =
+    cfg.waMode === 'required' || joinCO ? `${L.wa} (wajib${joinCO && cfg.waMode !== 'required' ? ' untuk grup' : ''})` : `${L.wa} (opsional)`;
 
   const onPhoto = async (file) => {
     if (!file) return;
@@ -82,27 +91,24 @@ export default function MinatView() {
   const submit = async (e) => {
     e.preventDefault();
     setErr('');
-    if (form.name.trim().length < 2) return setErr('Nama lengkap minimal 2 huruf.');
-    if (!form.gender) return setErr('Pilih Saudara atau Saudari.');
-    if (form.local.trim().length < 2) return setErr('Asal lokal wajib diisi.');
-    if (!form.education) return setErr('Pilih jenjang pendidikan/pekerjaan.');
-    const joinCO = form.education === 'sma' && form.joinCO;
-    if (joinCO && form.wa.replace(/\D/g, '').length < 9) return setErr('Isi nomor WhatsApp untuk bergabung dengan grup Consecrated Ones.');
-    if (!form.consent) return setErr('Centang persetujuan pengiriman data terlebih dahulu.');
+    const payload = {
+      name: form.name.trim(),
+      gender: form.gender,
+      local: form.local.trim(),
+      education: form.education,
+      trainingYear: Number(form.trainingYear),
+      wa: cfg.waMode === 'hidden' ? '' : form.wa.trim(),
+      joinCO,
+      answers: form.answers,
+      consent: form.consent
+    };
+    try {
+      validateInterest(payload, cfg, year); // pra-cek di perangkat — aturan sama dengan server
+    } catch (ex) {
+      return setErr(ex.field === 'consent' ? 'Centang persetujuan pengiriman data terlebih dahulu.' : ex.message);
+    }
     setBusy(true);
-    const res = await store.submitInterest(
-      {
-        name: form.name.trim(),
-        gender: form.gender,
-        local: form.local.trim(),
-        education: form.education,
-        trainingYear: Number(form.trainingYear),
-        wa: form.wa.trim(),
-        joinCO,
-        consent: true
-      },
-      saved?.id
-    );
+    const res = await store.submitInterest(payload, saved?.id, cfg);
     setBusy(false);
     if (!res?.ok) return setErr(res?.error || 'Gagal mengirim data. Coba lagi.');
     update('interest', { id: res.item.id, item: res.item });
@@ -113,6 +119,8 @@ export default function MinatView() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const closed = !cfg.enabled;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -121,8 +129,8 @@ export default function MinatView() {
             <HeartHandshake className="h-7 w-7" />
           </span>
           <div>
-            <h1 className="text-2xl font-black tracking-tight sm:text-[28px]">Minat Pelatihan Sepenuh Waktu</h1>
-            <p className="text-[15px] text-slate-500 dark:text-slate-400">Isi data minat persembahan diri & unduh e-card Kartu Minat Anda.</p>
+            <h1 className="text-2xl font-black tracking-tight sm:text-[28px]">{cfg.title}</h1>
+            <p className="text-[15px] text-slate-500 dark:text-slate-400">{cfg.intro}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -136,19 +144,27 @@ export default function MinatView() {
       </div>
 
       {saved?.item && !editing ? (
-        <EcardPanel item={saved.item} photo={photo} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
+        <EcardPanel item={saved.item} form={cfg} photo={photo} canEdit={!closed} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
           setPhoto('');
           removeLocal(LS_PHOTO);
         }} />
+      ) : closed ? (
+        <Glass className="flex items-start gap-3 p-6">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
+          <div>
+            <div className="text-lg font-extrabold">Formulir sedang ditutup</div>
+            <p className="text-[15px] text-slate-500 dark:text-slate-400">Panitia sedang menutup pengisian formulir minat. Silakan cek kembali nanti atau hubungi koordinator FTTI.</p>
+          </div>
+        </Glass>
       ) : (
         <form onSubmit={submit} className="grid gap-5 lg:grid-cols-12">
           <Glass className="space-y-4 p-5 sm:p-6 lg:col-span-7">
             <CardHeader icon={Sparkles} gradient="from-amber-400 to-orange-600" title="Data Minat Persembahan Diri" subtitle="Lengkapi data berikut dengan jujur di hadapan Tuhan." />
-            <Field label="Nama Lengkap">
+            <Field label={L.name}>
               <TextInput value={form.name} maxLength={80} autoComplete="name" onChange={(e) => set('name', e.target.value)} placeholder="Sesuai name tag" />
             </Field>
             <div>
-              <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">Saudara / Saudari</div>
+              <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">{L.gender}</div>
               <div className="flex gap-2">
                 <Radio name="gender" value="saudara" checked={form.gender === 'saudara'} onChange={(v) => set('gender', v)}>
                   Saudara
@@ -158,24 +174,24 @@ export default function MinatView() {
                 </Radio>
               </div>
             </div>
-            <Field label="Asal Lokal (Gereja di ...)">
-              <TextInput value={form.local} maxLength={80} onChange={(e) => set('local', e.target.value)} placeholder="cth: Jakarta, Bekasi, Tangerang" />
+            <Field label={L.local}>
+              <TextInput value={form.local} maxLength={80} onChange={(e) => set('local', e.target.value)} placeholder={cfg.localPlaceholder} />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Jenjang Saat Ini">
+              <Field label={L.education}>
                 <Select value={form.education} onChange={(e) => set('education', e.target.value)}>
                   <option value="">— Pilih —</option>
-                  {Object.entries(EDUCATION_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
+                  {cfg.educationOptions.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.label}
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Field label="Tahun Mendaftar">
+              <Field label={L.regYear}>
                 <TextInput value={saved?.item?.regYear || year} readOnly className="opacity-70" />
               </Field>
-              <Field label="Rencana Tahun Masuk Pelatihan" className="sm:col-span-2">
+              <Field label={L.trainingYear} className="sm:col-span-2">
                 <Select value={form.trainingYear} onChange={(e) => set('trainingYear', e.target.value)}>
                   {years.map((y) => (
                     <option key={y} value={y}>
@@ -185,20 +201,25 @@ export default function MinatView() {
                 </Select>
               </Field>
             </div>
-            {form.education === 'sma' && (
+            {coEligible && (
               <Inset className="space-y-2 border border-orange-400/30 p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">Grup Consecrated Ones</span>
-                  <Pill className="bg-amber-500/15 text-amber-700 dark:text-amber-300">Prototipe • khusus SMA</Pill>
+                  <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">{cfg.co.title}</span>
+                  {cfg.co.badge && <Pill className="bg-amber-500/15 text-amber-700 dark:text-amber-300">{cfg.co.badge}</Pill>}
                 </div>
                 <Check id="joinCO" checked={form.joinCO} onChange={(v) => set('joinCO', v)}>
-                  Saya ingin bergabung dengan grup <b>Consecrated Ones</b> untuk persekutuan & persiapan menuju pelatihan.
+                  {cfg.co.text}
                 </Check>
               </Inset>
             )}
-            <Field label={form.education === 'sma' && form.joinCO ? 'Nomor WhatsApp (wajib untuk grup)' : 'Nomor WhatsApp (opsional)'}>
-              <TextInput value={form.wa} inputMode="tel" autoComplete="tel" maxLength={20} onChange={(e) => set('wa', e.target.value)} placeholder="08xx-xxxx-xxxx" />
-            </Field>
+            {cfg.waMode !== 'hidden' && (
+              <Field label={waLabel}>
+                <TextInput value={form.wa} inputMode="tel" autoComplete="tel" maxLength={20} onChange={(e) => set('wa', e.target.value)} placeholder="08xx-xxxx-xxxx" />
+              </Field>
+            )}
+            {cfg.questions.map((q) => (
+              <Question key={q.id} q={q} value={form.answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
+            ))}
           </Glass>
 
           <div className="space-y-5 lg:col-span-5">
@@ -218,7 +239,7 @@ export default function MinatView() {
             </Glass>
             <Glass className="space-y-3 p-5 sm:p-6">
               <Check id="consent" checked={form.consent} onChange={(v) => set('consent', v)}>
-                Saya setuju data di atas (tanpa foto) dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.
+                {cfg.consentText}
               </Check>
               {err && <div role="alert" className="rounded-2xl bg-rose-500/10 px-3.5 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-300">{err}</div>}
               <div className="flex flex-wrap gap-2">
@@ -244,7 +265,44 @@ export default function MinatView() {
   );
 }
 
-function EcardPanel({ item, photo, onEdit, onPickPhoto, onRemovePhoto, photoBusy }) {
+function Question({ q, value, onChange }) {
+  const label = `${q.label}${q.required ? ' *' : ''}`;
+  if (q.type === 'checkbox') {
+    return (
+      <Check id={`q_${q.id}`} checked={value === true} onChange={onChange}>
+        {label}
+      </Check>
+    );
+  }
+  if (q.type === 'select') {
+    return (
+      <Field label={label}>
+        <Select value={value || ''} onChange={(e) => onChange(e.target.value)}>
+          <option value="">— Pilih —</option>
+          {q.options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    );
+  }
+  if (q.type === 'textarea') {
+    return (
+      <Field label={label}>
+        <TextArea rows={3} value={value || ''} maxLength={1000} placeholder={q.placeholder} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+    );
+  }
+  return (
+    <Field label={label}>
+      <TextInput value={value || ''} maxLength={200} placeholder={q.placeholder} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemovePhoto, photoBusy }) {
   const { toast } = useApp();
   const canvasRef = useRef(null);
   const [preview, setPreview] = useState('');
@@ -255,14 +313,14 @@ function EcardPanel({ item, photo, onEdit, onPickPhoto, onRemovePhoto, photoBusy
     const c = canvasRef.current || document.createElement('canvas');
     canvasRef.current = c;
     setRendering(true);
-    renderEcard(c, { item, photo })
+    renderEcard(c, { item, photo, form })
       .then(() => !cancelled && setPreview(c.toDataURL('image/jpeg', 0.9)))
       .catch(() => !cancelled && toast('Gagal menggambar e-card.'))
       .finally(() => !cancelled && setRendering(false));
     return () => {
       cancelled = true;
     };
-  }, [item, photo, toast]);
+  }, [item, photo, form, toast]);
 
   const download = async () => {
     try {
@@ -285,7 +343,7 @@ function EcardPanel({ item, photo, onEdit, onPickPhoto, onRemovePhoto, photoBusy
     try {
       const blob = await canvasToBlob(canvasRef.current);
       const file = new File([blob], ecardFileName(item), { type: 'image/png' });
-      await navigator.share({ files: [file], title: 'Kartu Minat Pelatihan Sepenuh Waktu' });
+      await navigator.share({ files: [file], title: form.title });
     } catch (e) {
       if (e?.name !== 'AbortError') toast('Berbagi tidak didukung di perangkat ini. Gunakan Unduh.');
     }
@@ -312,8 +370,8 @@ function EcardPanel({ item, photo, onEdit, onPickPhoto, onRemovePhoto, photoBusy
               ['Asal Lokal', item.local],
               ['Tahun Mendaftar', item.regYear],
               ['Masuk Pelatihan', item.trainingYear],
-              ['Jenjang', EDUCATION_LABELS[item.education]],
-              ['Consecrated Ones', item.joinCO ? 'Ya (prototipe)' : '—']
+              ['Jenjang', item.educationLabel || EDUCATION_LABELS[item.education] || '—'],
+              [form.co.title, item.joinCO ? 'Ya (prototipe)' : '—']
             ].map(([k, v]) => (
               <div key={k} className="min-w-0">
                 <dt className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{k}</dt>
@@ -333,9 +391,11 @@ function EcardPanel({ item, photo, onEdit, onPickPhoto, onRemovePhoto, photoBusy
             <Btn variant="ghost" icon={photoBusy ? Loader2 : Camera} disabled={photoBusy} onClick={onPickPhoto}>
               {photo ? 'Ganti Foto' : 'Tambah Foto'}
             </Btn>
-            <Btn variant="ghost" icon={Pencil} onClick={onEdit}>
-              Ubah Data
-            </Btn>
+            {canEdit && (
+              <Btn variant="ghost" icon={Pencil} onClick={onEdit}>
+                Ubah Data
+              </Btn>
+            )}
             {photo && (
               <Btn variant="ghost" size="sm" icon={Trash2} className="col-span-2" onClick={onRemovePhoto}>
                 Hapus foto dari perangkat

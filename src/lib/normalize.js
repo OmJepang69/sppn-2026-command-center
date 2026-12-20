@@ -5,6 +5,7 @@
 import { DEFAULT_SHARED, DEFAULT_EVENT, DEFAULT_TRANSPORT, DEFAULT_LOCATION, DEFAULT_DAYS } from '../data/defaults.js';
 import { isSafeUrl } from '../../shared/permissions.js';
 import { toArray, str } from './utils.js';
+import { normPrayer, normInterestForm } from '../../shared/forms.js';
 
 // ---------- Operasi path pada objek bersarang (immutable) ----------
 
@@ -59,7 +60,9 @@ function normEvent(v) {
     label: str(c.label),
     date: str(c.date),
     info: str(c.info),
-    audience: normAudience(c.audience, c.id === 'kloter1' || c.id === 'kloter2' || /ftti|kloter|hall 3/i.test(str(c.label)) ? 'team' : 'all')
+    audience: normAudience(c.audience, c.id === 'kloter1' || c.id === 'kloter2' || /ftti|kloter|hall 3/i.test(str(c.label)) ? 'team' : 'all'),
+    // data lama tanpa penanda: countdown 'bus' = kumpul bus rombongan Jakarta
+    busOnly: c.busOnly === undefined ? c.id === 'bus' : c.busOnly === true
   }));
   const teams = toArray(e.sportHallTeams).map((t) => str(t)).filter(Boolean);
   return {
@@ -194,7 +197,8 @@ export function normalizeShared(doc) {
       detail: str(s.detail),
       linkedBerita: Number(s.linkedBerita) || null,
       linkedHymns: toArray(s.linkedHymns).map((x) => str(x)),
-      audience: normAudience(s.audience, str(s.day) === 'pra' ? 'team' : 'all', true)
+      audience: normAudience(s.audience, str(s.day) === 'pra' ? 'team' : 'all', true),
+      busOnly: s.busOnly === true
     })),
     packing: toArray(unwrap(d.packing, DEFAULT_SHARED.packing, 'array')).map((p, i) => ({
       id: str(p.id, `p${i}`),
@@ -212,12 +216,15 @@ export function normalizeShared(doc) {
     transport: {
       busLink: safeUrl(transport.busLink),
       busLinkLabel: str(transport.busLinkLabel),
+      busSheetPeserta: safeUrl(transport.busSheetPeserta),
+      busSheetRekap: safeUrl(transport.busSheetRekap),
       note: str(transport.note),
       kloters: toArray(transport.kloters).map((k, i) => ({
         id: str(k.id, `k${i}`),
         title: str(k.title),
         tone: str(k.tone, 'sky'),
         audience: normAudience(k.audience, /ftti|kloter/i.test(str(k.title)) ? 'team' : 'all'),
+        busOnly: k.busOnly === true,
         lines: toArray(k.lines).map((l) => str(l))
       }))
     },
@@ -241,6 +248,8 @@ export function normalizeShared(doc) {
     customMenus: normCustomMenus(unwrap(d.customMenus, [], 'array')),
     ministry: normMinistry(d.ministry, DEFAULT_SHARED.ministry),
     hymnsPpt: normHymns(unwrap(d.hymnsPpt, DEFAULT_SHARED.hymnsPpt, 'array')),
+    prayer: normPrayer(unwrap(d.prayer, undefined, 'object')),
+    interestForm: normInterestForm(unwrap(d.interestForm, undefined, 'object')),
     customState: d.customState && typeof d.customState === 'object' ? d.customState : {},
     shepherdingLogs: Object.values(d.shepherdingLogs || {})
       .filter((l) => l && l.id)

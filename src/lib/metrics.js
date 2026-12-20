@@ -1,3 +1,5 @@
+import { prayerChecked } from '../../shared/forms.js';
+
 // Kalkulasi progres & ringkasan (murni, mudah diuji)
 export function computeMetrics(shared, personal) {
   const allPacking = [...shared.packing, ...(personal.personalPacking || [])];
@@ -26,8 +28,11 @@ export function computeMetrics(shared, personal) {
     m.gt.members.length;
   const ministryPct = minTotal ? Math.round((minDone / minTotal) * 100) : 0;
 
-  const prayerChecks = personal.prayerDays.reduce((acc, d) => acc + (d.ledBySpirit ? 1 : 0) + (d.noFoothold ? 1 : 0), 0);
-  const prayerPct = personal.prayerDays.length ? Math.round((prayerChecks / (personal.prayerDays.length * 2)) * 100) : 0;
+  const pr = shared.prayer || { days: [], items: [] };
+  let prayerChecks = 0;
+  for (const d of pr.days) for (const it of pr.items) if (prayerChecked(personal, d.id, it.id)) prayerChecks += 1;
+  const prayerSlots = pr.days.length * pr.items.length;
+  const prayerPct = prayerSlots ? Math.round((prayerChecks / prayerSlots) * 100) : 0;
   const overallReadiness = Math.round((packingPct + ministryPct + (personal.prohibitedVerified ? 100 : 0)) / 3);
 
   const nextAgenda =

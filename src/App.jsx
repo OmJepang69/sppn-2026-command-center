@@ -19,7 +19,7 @@ import { APP_THEMES, TEAM_ROLES, GROUP_STUDY_PHASES } from './data/defaults.js';
 import { BERITA_DATA } from './data/berita.js';
 import { computeMetrics } from './lib/metrics.js';
 import { filterForPeserta, scheduleFor } from './lib/audience.js';
-import { cx, formatTimer, playChime, relativeTime } from './lib/utils.js';
+import { cx, formatTimer, playChime, relativeTime, writeLocal } from './lib/utils.js';
 import { ROLE_LABELS } from '../shared/permissions.js';
 import HomeView from './views/HomeView.jsx';
 import { ScheduleView, TimerView, RoomView } from './views/FlowViews.jsx';
@@ -28,7 +28,7 @@ import { PackingView, TransportView, RulesView, ContactGrid } from './views/Prep
 import CustomMenuView from './views/CustomMenuView.jsx';
 import MembersView, { countOnline } from './views/MembersView.jsx';
 import ActivityFeed, { useTick } from './components/ActivityFeed.jsx';
-import LoginScreen from './views/LoginScreen.jsx';
+import LoginScreen, { LS_ENTRY } from './views/LoginScreen.jsx';
 import PesertaHome from './views/PesertaHome.jsx';
 
 const PptView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.PptView })));
@@ -112,7 +112,8 @@ const PESERTA_TABS = new Set(PESERTA_NAV.map((n) => n.id));
 function parseHash() {
   const raw = (window.location.hash || '').replace(/^#\/?/, '');
   const [tab, sub] = raw.split('/').map((s) => decodeURIComponent(s || ''));
-  return { tab: tab || 'home', sub: sub || '' };
+  // tautan panel masuk (#/peserta, #/p, #/tim) → Beranda setelah masuk
+  return { tab: !tab || ['peserta', 'p', 'tim'].includes(tab) ? 'home' : tab, sub: sub || '' };
 }
 
 // ---------------- Timer 45' (global agar tetap jalan saat pindah halaman) ----------------
@@ -483,8 +484,18 @@ export default function App() {
   const store = useTeamStore({ notify: toast });
   const { personal, update, replace: replacePersonal } = usePersonal();
   const isPeserta = store.session?.roleId === 'peserta';
+  // Ingat panel masuk terakhir di perangkat ini (tim ⇄ peserta) untuk saat logout berikutnya
+  useEffect(() => {
+    if (!store.session?.roleId) return;
+    writeLocal(LS_ENTRY, store.session.roleId === 'peserta' ? 'peserta' : 'team');
+    // tautan panel masuk (#/peserta, #/p, #/tim) dirapikan menjadi #/home setelah masuk
+    if (/^#\/?(peserta|p|tim)(\/|$)/.test(window.location.hash)) window.history.replaceState(null, '', '#/home');
+  }, [store.session?.roleId]);
   // Peserta hanya menerima konten untuk semua/peserta — data internal tim disaring di sini
-  const shared = useMemo(() => (isPeserta ? filterForPeserta(store.shared) : store.shared), [isPeserta, store.shared]);
+  const shared = useMemo(
+    () => (isPeserta ? filterForPeserta(store.shared, { busGroup: personal.busGroup }) : store.shared),
+    [isPeserta, store.shared, personal.busGroup]
+  );
   const theme = APP_THEMES[shared.event.theme] || APP_THEMES.aurora;
   const isDark = personal.darkMode;
   const timer = useGroupTimer(toast);
@@ -616,7 +627,7 @@ export default function App() {
     return (
       <ThemeContext.Provider value={themeValue}>
         {background}
-        <LoginScreen store={store} event={shared.event} theme={theme} />
+        <LoginScreen store={store} event={shared.event} theme={theme} personal={personal} update={update} />
         {toastMsg && <Toast msg={toastMsg} />}
       </ThemeContext.Provider>
     );

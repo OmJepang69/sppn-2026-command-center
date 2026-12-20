@@ -99,7 +99,11 @@ export async function prepareFormalPhoto(file, outW = 600, outH = 800) {
   }
 }
 
-export async function renderEcard(canvas, { item, photo }) {
+export async function renderEcard(canvas, { item, photo, form }) {
+  const title = form?.cardTitle || 'KARTU MINAT PERSEMBAHAN';
+  const subtitle = form?.cardSubtitle || 'Pelatihan Sepenuh Waktu Indonesia';
+  const footer = form?.cardFooter || 'Saksi-Saksi Kristus yang Setia';
+  const coTitle = form?.co?.title || 'Consecrated Ones';
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
@@ -139,11 +143,11 @@ export async function renderEcard(canvas, { item, photo }) {
   ctx.font = `800 30px ${FONT}`;
   ctx.fillText('S P P N   2 0 2 6', W / 2, 78);
   ctx.fillStyle = '#ffffff';
-  fitText(ctx, 'KARTU MINAT PERSEMBAHAN', W - 120, 62, 40);
-  ctx.fillText('KARTU MINAT PERSEMBAHAN', W / 2, 150);
+  fitText(ctx, title, W - 120, 62, 34);
+  ctx.fillText(ellipsize(ctx, title, W - 120), W / 2, 150);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = `600 34px ${FONT}`;
-  ctx.fillText('Pelatihan Sepenuh Waktu Indonesia', W / 2, 200);
+  fitText(ctx, subtitle, W - 160, 34, 24, 600);
+  ctx.fillText(ellipsize(ctx, subtitle, W - 160), W / 2, 200);
 
   // Bingkai foto formal (3:4)
   const pw = 400;
@@ -197,7 +201,7 @@ export async function renderEcard(canvas, { item, photo }) {
   const boxes = [
     ['TAHUN MENDAFTAR', String(item.regYear)],
     ['TAHUN MASUK PELATIHAN', String(item.trainingYear)],
-    ['JENJANG', EDUCATION_LABELS[item.education] || '-']
+    ['JENJANG', item.educationLabel || EDUCATION_LABELS[item.education] || '-']
   ];
   const bw = 304;
   const gap = 24;
@@ -221,8 +225,8 @@ export async function renderEcard(canvas, { item, photo }) {
 
   // Lencana Consecrated Ones
   if (item.joinCO) {
-    const label = '★ Calon Anggota Consecrated Ones';
     ctx.font = `800 30px ${FONT}`;
+    const label = ellipsize(ctx, `★ Calon Anggota ${coTitle}`, W - 180);
     const tw = ctx.measureText(label).width + 56;
     ctx.fillStyle = ORANGE;
     roundRect(ctx, (W - tw) / 2, 1162, tw, 54, 27);
@@ -243,7 +247,7 @@ export async function renderEcard(canvas, { item, photo }) {
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = `italic 600 28px ${FONT}`;
-  ctx.fillText('Saksi-Saksi Kristus yang Setia', W - 56, CARD_H - 42);
+  ctx.fillText(ellipsize(ctx, footer, W - 460), W - 56, CARD_H - 42);
   ctx.textAlign = 'center';
   return canvas;
 }

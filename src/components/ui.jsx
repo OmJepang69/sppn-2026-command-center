@@ -1,6 +1,6 @@
 // Komponen UI Neo-Glassmorphism yang dipakai seluruh tampilan
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { X, ShieldCheck, Lock, Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check } from 'lucide-react';
+import { X, ShieldCheck, Lock, Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, Bus } from 'lucide-react';
 import { APP_THEMES } from '../data/defaults.js';
 import { cx, moveItem, uid } from '../lib/utils.js';
 
@@ -370,4 +370,25 @@ export function useDraft(source, open) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   return [draft, setDraft];
+}
+
+// ---------------- Penanda "khusus rombongan bus dari Jakarta" ----------------
+export function BusOnlyBadge({ className = '' }) {
+  return (
+    <Pill className={cx('bg-orange-500/15 text-orange-700 dark:text-orange-300', className)}>
+      <Bus className="h-3.5 w-3.5" /> Rombongan Bus Jakarta
+    </Pill>
+  );
+}
+
+export function BusOnlyToggle({ checked, onChange, id }) {
+  return (
+    <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 py-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+      <input id={id} type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500" />
+      <span>
+        Khusus rombongan bus dari Jakarta
+        <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Disembunyikan untuk peserta yang menjawab “tidak” ikut rombongan bus.</span>
+      </span>
+    </label>
+  );
 }

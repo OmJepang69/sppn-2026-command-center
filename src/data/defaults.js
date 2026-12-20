@@ -12,7 +12,7 @@ export const TEAM_ROLES = [
   { id: 'corner', label: 'FTT Corner & Piket', pic: 'Tim Booth FTT Corner', icon: 'Store', gradient: 'from-orange-400 to-rose-500', desc: 'Kelola materi FTT Corner & jadwal piket jaga booth.' },
   { id: 'kamera', label: 'Kamera & Dokumentasi', pic: 'Sdra. Calvin F & Sdra. Juan', icon: 'Camera', gradient: 'from-sky-400 to-blue-600', desc: 'Kelola checklist kesiapan peralatan & jadwal dokumentasi.' },
   { id: 'kesaksian', label: 'Tim Kesaksian', pic: '1 Saudara & 2 Saudari', icon: 'MessageSquare', gradient: 'from-pink-400 to-rose-600', desc: 'Kelola nama pembicara, topik, & kesiapan kesaksian Sesi FTTI.' },
-  { id: 'peserta', label: 'Peserta / Pemuda', pic: 'Peserta SPPN 2026', icon: 'UserRound', gradient: 'from-slate-400 to-slate-600', desc: 'Pantau progres FTTI secara live + akses penuh Packing, Berita, Doa & Timer.' }
+  { id: 'peserta', label: 'Peserta / Pemuda', pic: 'Peserta SPPN 2026', icon: 'UserRound', gradient: 'from-slate-400 to-slate-600', desc: 'Jadwal peserta, info bus, kidung & materi, persiapan, doa harian & formulir Minat FTTI.' }
 ];
 
 export const GROUP_STUDY_PHASES = [
@@ -84,8 +84,8 @@ export const INITIAL_SCHEDULE = [
 
   // Kamis, 24 Des
   { id: 'd1-1', day: '24', time: '09.30', title: 'Kumpul Kloter 2 di Hall 3 Jakarta', category: 'transport', audience: 'team', detail: 'Batas maksimal kumpul di Hall 3 Jakarta untuk Kloter 2.' },
-  { id: 'd1-2', day: '24', time: '10.30', title: 'Batas Tiba di Titik Kumpul Bus', category: 'transport', audience: 'all', detail: 'Sudah berada di titik kumpul sesuai bus masing-masing maksimal 10.30 WIB (cek bit.ly/BusSPPN26). Bawa bekal makan siang sendiri — panitia tidak menyediakan makan siang perjalanan.' },
-  { id: 'd1-3', day: '24', time: '11.00', title: 'Bus Berangkat ke Hall 1 Bandung', category: 'transport', audience: 'all', detail: 'Bus berangkat dari titik kumpul menuju Jl. Katapang No. 11, Bandung. Makan siang mandiri selama perjalanan.' },
+  { id: 'd1-2', day: '24', time: '10.30', title: 'Batas Tiba di Titik Kumpul Bus', category: 'transport', audience: 'all', busOnly: true, detail: 'Untuk yang berangkat dengan rombongan bus dari Jakarta: sudah berada di titik kumpul sesuai bus masing-masing maksimal 10.30 WIB (lihat “Bus Saya” atau bit.ly/BusSPPN26). Bawa bekal makan siang sendiri — panitia tidak menyediakan makan siang perjalanan.' },
+  { id: 'd1-3', day: '24', time: '11.00', title: 'Bus Berangkat ke Hall 1 Bandung', category: 'transport', audience: 'all', busOnly: true, detail: 'Bus rombongan Jakarta berangkat dari titik kumpul menuju Jl. Katapang No. 11, Bandung. Makan siang mandiri selama perjalanan.' },
   { id: 'd1-4a', day: '24', time: 's.d. 16.00', title: 'Tiba di Hall 1 Bandung', category: 'general', audience: 'all', detail: 'Gereja di Bandung, Jl. Katapang No. 11, Malabar, Kec. Lengkong, Kota Bandung.' },
   { id: 'd1-4', day: '24', time: '16.00–17.00', title: 'Daftar Ulang', category: 'general', audience: 'all', detail: 'Registrasi, ambil Name Tag (wajib dipakai di area Balai Sidang), dan masuk kamar.' },
   { id: 'd1-5', day: '24', time: '17.00–18.00', title: 'Briefing Tata Tertib', category: 'general', audience: 'all', detail: 'Pengarahan tata tertib Balai Sidang, ruang makan lantai 2, kamar, dan jadwal SPPN.' },
@@ -128,7 +128,8 @@ export const INITIAL_SCHEDULE = [
   { id: 'd3-4', day: '26', time: '10.00–10.30', title: 'Break Time (Snack)', category: 'general', audience: 'all', detail: 'Kesempatan terakhir mampir ke FTT Corner & tukar kontak.' },
   { id: 'd3-5', day: '26', time: '10.30–12.30', title: 'Sesi 5: Kesimpulan (Gerbang Yerusalem Baru)', category: 'sesi', audience: 'all', detail: 'Kidung: S.507 (Kumpul di Yerusalem).', linkedBerita: 5, linkedHymns: ['s507'] },
   { id: 'd3-6', day: '26', time: '12.30–13.30', title: 'Makan Siang', category: 'general', audience: 'all', detail: 'Makan siang terakhir di Hall 1 Bandung.' },
-  { id: 'd3-7', day: '26', time: '13.30', title: 'Kembali ke Lokal Masing-Masing', category: 'transport', audience: 'all', detail: 'Cek kamar & barang bawaan, lalu naik bus kepulangan. Sampai jumpa di Perbauran Pemuda Tahun 2027!' },
+  { id: 'd3-7', day: '26', time: '13.30', title: 'Kembali ke Lokal Masing-Masing', category: 'transport', audience: 'all', detail: 'Cek kamar & barang bawaan sebelum meninggalkan Hall 1 Bandung. Sampai jumpa di Perbauran Pemuda Tahun 2027!' },
+  { id: 'd3-7b', day: '26', time: '13.30', title: 'Bus Pulang ke Jakarta', category: 'transport', audience: 'all', busOnly: true, detail: 'Naik bus kepulangan sesuai pembagian bus Anda (lihat “Bus Saya”) dari Hall 1 Bandung setelah makan siang. Ikuti arahan PIC bus; waktu pasti diumumkan panitia di lokasi.' },
   { id: 'd3-8', day: '26', time: '13.30', title: 'Beres-beres Inventaris FTT Corner', category: 'ftti', audience: 'team', detail: 'Cek & kemas seluruh inventaris FTT Corner sebelum naik bus.' }
 ];
 
@@ -307,13 +308,15 @@ export const DEFAULT_TRANSPORT = {
   kloters: [
     {
       id: 'kp',
-      title: 'BUS PESERTA — Jakarta ⇄ Bandung (24–26 Desember 2026)',
+      title: 'BUS ROMBONGAN JAKARTA ⇄ BANDUNG (24–26 Desember 2026)',
       tone: 'emerald',
       audience: 'all',
+      busOnly: true,
       lines: [
-        'Sudah berada di titik kumpul sesuai bus masing-masing maksimal 10.30 WIB',
-        'Bus berangkat dari titik kumpul ke Bandung pukul 11.00 WIB',
-        'Cek pembagian bus & titik kumpul di bit.ly/BusSPPN26'
+        'Khusus peserta yang berangkat dengan rombongan bus dari Jakarta',
+        'Berangkat 24 Des: sudah di titik kumpul sesuai bus masing-masing maks. 10.30 WIB, bus berangkat 11.00 WIB',
+        'Pulang 26 Des: bus berangkat dari Hall 1 Bandung setelah makan siang (± 13.30 WIB)',
+        'Cek bus & titik kumpul Anda di “Bus Saya” atau bit.ly/BusSPPN26'
       ]
     },
     {
@@ -354,7 +357,7 @@ export const DEFAULT_EVENT = {
   countdowns: [
     { id: 'kloter1', label: 'Kloter 1 (FTTI)', date: '2026-12-22T07:00', info: 'Selasa, 22 Des 2026', audience: 'team' },
     { id: 'kloter2', label: 'Kloter 2 (Hall 3)', date: '2026-12-24T09:30', info: 'Kamis, 24 Des • 09.30 WIB', audience: 'team' },
-    { id: 'bus', label: 'Kumpul Bus Peserta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all' },
+    { id: 'bus', label: 'Kumpul Bus Rombongan Jakarta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all', busOnly: true },
     { id: 'sesi1', label: 'Sesi 1 SPPN', date: '2026-12-24T19:00', info: 'Kamis, 24 Des • 19.00 WIB', audience: 'all' }
   ],
   days: DEFAULT_DAYS,
@@ -456,6 +459,10 @@ export const DEFAULT_PERSONAL = {
     { day: 5, label: 'Hari 5 (26 Des)', ledBySpirit: false, noFoothold: false }
   ],
   customPrayers: [],
+  busGroup: '', // 'jakarta' = ikut rombongan bus panitia dari Jakarta, 'other' = tidak
+  myBus: null, // { name, hall, bus } hasil pencarian di daftar bus
+  prayerChecks: {}, // { [dayId]: { [itemId]: true } } — mengikuti konfigurasi Doa Harian koordinator
+  prayedTopics: {}, // { [topicId]: true }
   scheduleStatus: {},
   scheduleNotes: {},
   packed: {},
@@ -472,7 +479,7 @@ export const DEFAULT_PERSONAL = {
 
 // Countdown cadangan untuk peserta bila Koordinator belum membuat countdown untuk semua
 export const PESERTA_COUNTDOWNS = [
-  { id: 'bus', label: 'Kumpul Bus Peserta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all' },
+  { id: 'bus', label: 'Kumpul Bus Rombongan Jakarta', date: '2026-12-24T10:30', info: 'Kamis, 24 Des • 10.30 WIB', audience: 'all', busOnly: true },
   { id: 'sesi1', label: 'Sesi 1 SPPN', date: '2026-12-24T19:00', info: 'Kamis, 24 Des • 19.00 WIB', audience: 'all' }
 ];
 

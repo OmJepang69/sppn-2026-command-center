@@ -9,10 +9,13 @@ export function scheduleFor(list, view) {
   return list.filter((s) => (view === 'peserta' ? s.audience !== 'team' : s.audience !== 'peserta'));
 }
 
-export function filterForPeserta(shared) {
-  const schedule = scheduleFor(shared.schedule, 'peserta');
+// busGroup: 'jakarta' | 'other' | '' — yang TIDAK ikut rombongan bus Jakarta tidak melihat info bus tersebut
+export function filterForPeserta(shared, { busGroup = '' } = {}) {
+  const noBus = busGroup === 'other';
+  const keepBus = (x) => !(noBus && x.busOnly);
+  const schedule = scheduleFor(shared.schedule, 'peserta').filter(keepBus);
   const usedDays = new Set(schedule.map((s) => s.day));
-  const countdowns = shared.event.countdowns.filter((c) => c.audience !== 'team');
+  const countdowns = shared.event.countdowns.filter((c) => c.audience !== 'team' && keepBus(c));
   const packing = shared.packing.filter((p) => p.audience !== 'team');
   const usedCats = new Set(packing.map((p) => p.cat));
   return {
@@ -20,13 +23,14 @@ export function filterForPeserta(shared) {
     event: {
       ...shared.event,
       days: shared.event.days.filter((d) => usedDays.has(d.id)),
-      countdowns: countdowns.length ? countdowns : PESERTA_COUNTDOWNS
+      countdowns: countdowns.length ? countdowns : PESERTA_COUNTDOWNS.filter(keepBus)
     },
     schedule,
     packing,
     packingCats: shared.packingCats.filter((c) => usedCats.has(c)),
-    transport: { ...shared.transport, kloters: shared.transport.kloters.filter((k) => k.audience !== 'team') },
+    transport: { ...shared.transport, kloters: shared.transport.kloters.filter((k) => k.audience !== 'team' && keepBus(k)) },
     customMenus: shared.customMenus.filter((m) => m.visibleTo !== 'team'),
+    prayer: { ...shared.prayer, days: shared.prayer.days.filter((d) => d.audience !== 'team'), topics: shared.prayer.topics.filter((t) => t.audience !== 'team') },
     // data internal tim tidak ditampilkan ke peserta
     activity: [],
     presence: {},
