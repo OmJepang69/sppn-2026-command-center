@@ -99,6 +99,9 @@ export function useTeamStore({ notify }) {
   const [pendingVersion, setPendingVersion] = useState(0);
   const [session, setSession] = useState(() => readLocal(LS_SESSION, null));
   const [localPins, setLocalPins] = useState(null);
+  // Log Pendampingan (mode secure) disimpan PRIVAT di server → diambil lewat /api/shepherding
+  const [privateLogs, setPrivateLogs] = useState({});
+  const [logsStatus, setLogsStatus] = useState('idle'); // idle | loading | ok | error
 
   const docRef = useRef({});
   const pendingRef = useRef(new Map());
@@ -359,6 +362,45 @@ export function useTeamStore({ notify }) {
     };
   }, [mode, stateUrl, online, liteSync, pullSnapshot, replaceDoc]);
 
+  // ---------- 4b. Log Pendampingan privat (khusus tim, mode secure) ----------
+  const isTeamSession = Boolean(session) && session.roleId !== 'peserta';
+  const shepherdAt = Number(doc?.meta?.shepherdAt) || 0;
+  const loadLogs = useCallback(async () => {
+    const s = sessionRef.current;
+    if (mode !== 'secure' || !s?.token || s.roleId === 'peserta') return false;
+    setLogsStatus((st) => (st === 'ok' ? st : 'loading'));
+    try {
+      const res = await fetch('/api/shepherding', { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}` } });
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        setSession(null);
+        notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
+        return false;
+      }
+      if (!res.ok) throw new Error(body.error || String(res.status));
+      const map = {};
+      for (const it of Array.isArray(body.items) ? body.items : []) if (it?.id) map[it.id] = it;
+      setPrivateLogs(map);
+      setLogsStatus('ok');
+      return true;
+    } catch {
+      setLogsStatus('error');
+      return false;
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode !== 'secure' || !isTeamSession || !online) {
+      if (!isTeamSession) {
+        setPrivateLogs({});
+        setLogsStatus('idle');
+      }
+      return undefined;
+    }
+    const t = setTimeout(() => loadLogs(), 400);
+    return () => clearTimeout(t);
+  }, [mode, isTeamSession, online, shepherdAt, session?.token, loadLogs]);
+
   // ---------- 5. Pengiriman antrean perubahan (secure) ----------
   const flush = useCallback(async () => {
     const s = sessionRef.current;
@@ -384,6 +426,19 @@ export function useTeamStore({ notify }) {
         entries.forEach((e) => {
           if (pendingRef.current.get(e.path) === e) pendingRef.current.delete(e.path);
         });
+        // Log pendampingan tidak kembali lewat stream publik: terapkan langsung ke daftar privat
+        const logEntries = entries.filter((e) => e.path.startsWith('shepherdingLogs/'));
+        if (logEntries.length) {
+          setPrivateLogs((m) => {
+            const next = { ...m };
+            for (const e of logEntries) {
+              const id = e.path.split('/')[1];
+              if (e.value === null) delete next[id];
+              else next[id] = storedValueFor(e.path, e.value, s);
+            }
+            return next;
+          });
+        }
         notesRef.current = notesRef.current.filter((n) => !notes.includes(n));
         retryDelay.current = 2000;
         setLastSyncAt(Date.now());
@@ -590,13 +645,14 @@ export function useTeamStore({ notify }) {
   const shared = useMemo(() => {
     let view = doc;
     if (mode === 'secure') {
+      view = setIn(view, ['shepherdingLogs'], privateLogs);
       for (const e of pendingRef.current.values()) {
         view = setIn(view, docPathFor(e.path), storedValueFor(e.path, e.value, sessionRef.current));
       }
     }
     return normalizeShared(view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, pendingVersion, mode]);
+  }, [doc, pendingVersion, mode, privateLogs]);
 
   const roleModes = useMemo(() => {
     if (mode === 'secure') return serverInfo?.roles || {};
@@ -842,6 +898,8 @@ export function useTeamStore({ notify }) {
     logout,
     commit,
     commitLog,
+    logsStatus: mode === 'secure' ? logsStatus : 'ok',
+    refreshLogs: loadLogs,
     commitCustomState,
     deleteActivity,
     clearActivity,

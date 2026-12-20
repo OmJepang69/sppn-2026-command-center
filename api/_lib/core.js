@@ -25,6 +25,11 @@ const DEFAULT_DB_URL = 'https://church-need-3d4d1-default-rtdb.asia-southeast1.f
 export const DB_URL = String(process.env.FIREBASE_DB_URL || DEFAULT_DB_URL).trim().replace(/\/+$/, '');
 export const ROOM = String(process.env.SPPN_ROOM || 'SPPN2026').replace(/[^A-Za-z0-9_-]/g, '') || 'SPPN2026';
 export const STATE_PATH = `sppn_v3/${ROOM}/state`;
+// Node PRIVAT: tidak bisa dibaca klien (Rules root .read=false); hanya server dengan kredensial
+export const PRIVATE_PATH = `sppn_v3_private/${ROOM}`;
+export const SHEPHERD_PATH = `${PRIVATE_PATH}/shepherding`;
+// Nama pemuda tidak boleh ikut tercatat di log aktivitas publik
+export const redactShepherdNote = (text) => String(text || '').replace(/(log pendampingan)(\s+pemuda)?\s*:[^•]*/gi, '$1 pemuda ');
 const SECURE_PATH = `sppn_v3_secure/${ROOM}`;
 const RL_PATH = `sppn_v3_rl/${ROOM}`;
 

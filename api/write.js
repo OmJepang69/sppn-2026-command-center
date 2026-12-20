@@ -9,6 +9,8 @@ import {
   fbGet,
   fbPatch,
   STATE_PATH,
+  SHEPHERD_PATH,
+  redactShepherdNote,
   SECTION_KEYS,
   ROLE_LABELS,
   canEditSection,
@@ -20,6 +22,7 @@ import {
   revokeMember,
   pruneRevoked
 } from './_lib/core.js';
+import { migratePublicLogs } from './_lib/shepherding.js';
 
 const MAX_OPS = 25;
 const ACTIVITY_KEEP = 80;
@@ -66,6 +69,11 @@ export default async function handler(req, res) {
     if (!ctx) return;
     const { session, secure } = ctx;
     const isAdmin = session.r === 'koordinator';
+    try {
+      await migratePublicLogs();
+    } catch {
+      // dicoba lagi pada permintaan berikutnya
+    }
     if (rateLimited(session.mk)) return send(res, 429, { error: 'Terlalu banyak perubahan dalam 1 menit. Tunggu sebentar.' });
 
     const body = await readJsonBody(req);
@@ -79,6 +87,7 @@ export default async function handler(req, res) {
     let clearActivity = false;
     let contentChanged = false;
     const revokes = [];
+    const privatePatch = {};
 
     for (const op of ops) {
       const path = String(op?.path || '');
@@ -106,21 +115,23 @@ export default async function handler(req, res) {
       const [root, key, ...rest] = path.split('/');
       if (rest.length || !isSafeKey(key)) throw fail(400, 'Path tidak valid.');
 
-      // 2) Log pendampingan pemuda: semua peran boleh menambah; hapus hanya pemilik/koordinator
+      // 2) Log pendampingan pemuda (data pribadi pemuda) → disimpan di node PRIVAT.
+      //    Tim pelayanan boleh menambah; ubah/hapus hanya pemilik/koordinator.
       if (root === 'shepherdingLogs') {
         if (session.r === 'peserta') throw fail(403, 'Log pendampingan khusus tim pelayanan.');
-        const existing = await fbGet(`${STATE_PATH}/shepherdingLogs/${key}`);
+        const existing = await fbGet(`${SHEPHERD_PATH}/${key}`);
         if (op.value === null) {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
             throw fail(403, 'Hanya pencatat atau Koordinator yang dapat menghapus log ini.');
           }
-          patch[`shepherdingLogs/${key}`] = null;
+          privatePatch[key] = null;
         } else {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
             throw fail(403, 'Log ini milik anggota lain.');
           }
           const v = sanitizeValue(op.value) || {};
-          patch[`shepherdingLogs/${key}`] = {
+          if (!String(v.name || '').trim()) throw fail(400, 'Nama pemuda wajib diisi.');
+          privatePatch[key] = {
             id: key,
             name: String(v.name || '').slice(0, 80),
             info: String(v.info || '').slice(0, 200),
@@ -130,6 +141,7 @@ export default async function handler(req, res) {
             at: existing?.at || now
           };
         }
+        patch['meta/shepherdAt'] = now;
         continue;
       }
 
@@ -182,7 +194,7 @@ export default async function handler(req, res) {
 
     let noteEntry = null;
     if (typeof body.note === 'string' && body.note.trim()) {
-      noteEntry = { id: newId(), at: now, user: session.n, roleId: session.r, action: body.note.trim().slice(0, 240) };
+      noteEntry = { id: newId(), at: now, user: session.n, roleId: session.r, action: redactShepherdNote(body.note).trim().slice(0, 240) };
     }
     if (clearActivity) {
       // Firebase menolak path induk & turunan dalam satu update: ganti seluruh node sekaligus
@@ -197,6 +209,7 @@ export default async function handler(req, res) {
 
     // Cabut sesi dulu, baru hapus dari daftar (agar heartbeat anggota tsb. tidak menambahkannya lagi)
     for (const mk of revokes) await revokeMember(mk);
+    if (Object.keys(privatePatch).length) await fbPatch(SHEPHERD_PATH, privatePatch);
     await fbPatch(STATE_PATH, patch);
     if (Math.random() < 0.12) await housekeeping(secure);
     return send(res, 200, { ok: true, at: now });

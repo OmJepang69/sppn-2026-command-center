@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2, Circle, Clock, BookOpen, Presentation, Timer as TimerIcon, MessageSquare, Plus, Pencil, Trash2, ArrowUp, ArrowDown,
-  Play, Pause, SkipBack, SkipForward, RotateCcw, Volume2, VolumeX, CalendarDays, BedDouble, HeartHandshake, Minus
+  Play, Pause, SkipBack, SkipForward, RotateCcw, Volume2, VolumeX, CalendarDays, BedDouble, HeartHandshake, Minus, Lock
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
@@ -463,14 +463,24 @@ export function RoomView() {
       </Glass>
 
       <Glass className="p-5 sm:p-6">
-        <CardHeader icon={HeartHandshake} gradient="from-pink-500 to-rose-600" title="Log Pendampingan Pemuda (Tim)" subtitle="Dibagikan live ke tim untuk tindak lanjut & doa bersama." />
+        <CardHeader
+          icon={HeartHandshake}
+          gradient="from-pink-500 to-rose-600"
+          title="Log Pendampingan Pemuda (Tim)"
+          subtitle="Dibagikan ke tim untuk tindak lanjut & doa bersama."
+          right={store.logsStatus === 'error' ? <IconBtn icon={RotateCcw} label="Muat ulang log" onClick={() => store.refreshLogs()} /> : null}
+        />
+        <div className="mt-3 flex items-start gap-2 rounded-2xl bg-emerald-500/10 px-3.5 py-2.5 text-sm leading-snug text-emerald-800 dark:text-emerald-200">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>Privat: hanya dapat dibaca tim pelayanan yang login. Nama pemuda tidak ikut tercatat di log aktivitas.</span>
+        </div>
         <form
           className="mt-4 space-y-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (!name.trim()) return;
             const id = uid('lg').replace(/[^A-Za-z0-9_-]/g, '');
-            store.commitLog(id, { name: name.trim().slice(0, 80), info: info.trim().slice(0, 200) || 'Pemuda / Semester Akhir' }, `Menambah log pendampingan: ${name.trim()}`);
+            store.commitLog(id, { name: name.trim().slice(0, 80), info: info.trim().slice(0, 200) || 'Pemuda / Semester Akhir' }, 'Menambah log pendampingan pemuda');
             setName('');
             setInfo('');
             toast('Log pendampingan dibagikan ke tim.');
@@ -485,7 +495,9 @@ export function RoomView() {
           </Btn>
         </form>
         <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
-          {logs.length === 0 && <EmptyState>Belum ada catatan. Catat saat makan bersama atau di FTT Corner!</EmptyState>}
+          {logs.length === 0 && (store.logsStatus === 'loading' || store.logsStatus === 'idle') && <EmptyState>Memuat log pendampingan...</EmptyState>}
+          {logs.length === 0 && store.logsStatus === 'error' && <EmptyState>Gagal memuat log. Periksa koneksi lalu tekan tombol muat ulang.</EmptyState>}
+          {logs.length === 0 && store.logsStatus === 'ok' && <EmptyState>Belum ada catatan. Catat saat makan bersama atau di FTT Corner!</EmptyState>}
           {logs.map((l) => (
             <Inset key={l.id} className="flex items-center justify-between gap-2 p-3">
               <div className="min-w-0">
@@ -496,7 +508,7 @@ export function RoomView() {
                 </div>
               </div>
               {(isAdmin || l.byKey === myKey) && (
-                <IconBtn icon={Trash2} label="Hapus log" tone="danger" onClick={() => store.commitLog(l.id, null, `Menghapus log pendampingan: ${l.name}`)} />
+                <IconBtn icon={Trash2} label="Hapus log" tone="danger" onClick={() => store.commitLog(l.id, null, 'Menghapus log pendampingan pemuda')} />
               )}
             </Inset>
           ))}
