@@ -13,6 +13,7 @@ import { useApp } from '../context.js';
 import { Glass, Inset, Btn, PageHeader, Pill, TextInput, Segmented, EmptyState, Modal } from '../components/ui.jsx';
 import { BUS_GROUPS } from '../lib/audience.js';
 import { cx, readLocal, writeLocal, copyToClipboard } from '../lib/utils.js';
+import { L, tr, locale } from '../lib/i18n.js';
 
 const LS_CACHE = 'sppn_v3_buscheck_cache';
 const LS_PENDING = 'sppn_v3_buscheck_pending';
@@ -21,11 +22,11 @@ const POLL_MS = 15_000;
 const RETURN_FROM = Date.UTC(2026, 11, 25, 17, 0, 0); // 26 Des 2026 00.00 WIB
 
 const LEGS = [
-  { id: 'depart', label: 'Berangkat • 24 Des', icon: ArrowRight },
-  { id: 'return', label: 'Pulang • 26 Des', icon: ArrowLeft }
+  { id: 'depart', label: 'Berangkat • 24 Des', en: 'Departure • 24 Dec', icon: ArrowRight },
+  { id: 'return', label: 'Pulang • 26 Des', en: 'Return • 26 Dec', icon: ArrowLeft }
 ];
 
-const timeOf = (ms) => (ms ? new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '');
+const timeOf = (ms) => (ms ? new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) : '');
 
 function Progress({ value, total, className = '' }) {
   const pct = total ? Math.round((value / total) * 100) : 0;
@@ -91,7 +92,7 @@ export default function BusCheckView() {
           setOffline(true);
           break;
         }
-        if (!res.ok) toast(res.error || 'Satu centang ditolak server.');
+        if (!res.ok) toast(res.error || L('Satu centang ditolak server.', 'One checkmark was rejected by the server.'));
         else {
           // terapkan ke data lokal agar tidak "berkedip" sebelum muat ulang berikutnya
           setData((d) => {
@@ -196,13 +197,13 @@ export default function BusCheckView() {
     for (const b of scope) {
       const todo = b.people.filter((p) => !legChecks[p.id]);
       if (!todo.length) continue;
-      lines.push(`${b.bus} — belum naik (${todo.length}):`);
+      lines.push(`${b.bus} — ${L('belum naik', 'not boarded')} (${todo.length}):`);
       todo.forEach((p, i) => lines.push(`${i + 1}. ${p.name}${p.hall ? ` (${p.hall})` : ''}`));
       lines.push('');
     }
-    const head = `Absensi bus ${leg === 'depart' ? 'BERANGKAT 24 Des' : 'PULANG 26 Des'} • ${timeOf(Date.now())} WIB`;
-    const ok = await copyToClipboard(lines.length ? `${head}\n\n${lines.join('\n').trim()}` : `${head}\nSemua penumpang sudah naik.`);
-    toast(ok ? 'Daftar yang belum naik disalin.' : 'Gagal menyalin.');
+    const head = `${L('Absensi bus', 'Bus boarding check')} ${leg === 'depart' ? L('BERANGKAT 24 Des', 'DEPARTURE 24 Dec') : L('PULANG 26 Des', 'RETURN 26 Dec')} • ${timeOf(Date.now())} WIB`;
+    const ok = await copyToClipboard(lines.length ? `${head}\n\n${lines.join('\n').trim()}` : `${head}\n${L('Semua penumpang sudah naik.', 'All passengers have boarded.')}`);
+    toast(ok ? L('Daftar yang belum naik disalin.', 'List of those not boarded copied.') : L('Gagal menyalin.', 'Copy failed.'));
   };
 
   const doReset = async () => {
@@ -210,7 +211,7 @@ export default function BusCheckView() {
     const res = await store.resetBusChecks(leg);
     if (!res.ok) return toast(res.error);
     savePending(pendingRef.current.filter((x) => x.leg !== leg));
-    toast(`Absensi ${leg === 'depart' ? 'berangkat' : 'pulang'} dikosongkan.`);
+    toast(leg === 'depart' ? L('Absensi berangkat dikosongkan.', 'Departure boarding check cleared.') : L('Absensi pulang dikosongkan.', 'Return boarding check cleared.'));
     load();
   };
 
@@ -221,28 +222,32 @@ export default function BusCheckView() {
       <PageHeader
         icon={ClipboardCheck}
         gradient="from-orange-400 to-amber-600"
-        title="Absensi Naik Bus"
-        subtitle={isAdmin ? 'Pantau live siapa yang sudah & belum naik di setiap bus rombongan Jakarta.' : 'Centang penumpang yang sudah naik. Tersimpan otomatis & terlihat live oleh Koordinator.'}
+        title={L('Absensi Naik Bus', 'Bus boarding check')}
+        subtitle={
+          isAdmin
+            ? L('Pantau live siapa yang sudah & belum naik di setiap bus rombongan Jakarta.', 'See live who has & has not boarded each Jakarta group bus.')
+            : L('Centang penumpang yang sudah naik. Tersimpan otomatis & terlihat live oleh Koordinator.', 'Tick passengers who have boarded. Saved automatically & visible live to the Coordinator.')
+        }
         actions={
           <>
             <Btn variant="ghost" icon={loading ? Loader2 : RefreshCw} onClick={() => flush().then(load)} disabled={loading}>
-              Muat ulang
+              {L('Muat ulang', 'Reload')}
             </Btn>
             <Btn variant="warning" icon={Copy} onClick={copyTodo} disabled={!roster.length}>
-              Salin yang belum naik
+              {L('Salin yang belum naik', 'Copy those not boarded')}
             </Btn>
           </>
         }
       />
 
-      <Segmented options={LEGS} value={leg} onChange={setLeg} />
+      <Segmented options={LEGS.map((l) => ({ ...l, label: L(l.label, l.en) }))} value={leg} onChange={setLeg} />
 
       {(offline || pending.length > 0) && (
         <div className="flex items-start gap-2 rounded-2xl border border-amber-400/50 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200" role="status">
           <CloudOff className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
-            {offline ? 'Tidak ada sinyal — data terakhir tetap tampil.' : 'Mengirim centang…'}
-            {pending.length > 0 && ` ${pending.length} centang menunggu dikirim otomatis saat sinyal kembali.`}
+            {offline ? L('Tidak ada sinyal — data terakhir tetap tampil.', 'No signal — the latest data is still shown.') : L('Mengirim centang…', 'Sending checkmarks…')}
+            {pending.length > 0 && L(` ${pending.length} centang menunggu dikirim otomatis saat sinyal kembali.`, ` ${pending.length} checkmarks waiting to be sent automatically when the signal returns.`)}
           </span>
         </div>
       )}
@@ -254,7 +259,7 @@ export default function BusCheckView() {
 
       {!data && loading && (
         <Glass className="flex items-center gap-3 p-6 text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin" /> Memuat daftar penumpang…
+          <Loader2 className="h-5 w-5 animate-spin" /> {L('Memuat daftar penumpang…', 'Loading passenger list…')}
         </Glass>
       )}
 
@@ -268,7 +273,7 @@ export default function BusCheckView() {
                 onClick={() => chooseBus('all')}
                 className={cx('rounded-2xl border p-3.5 text-left transition', effectiveBus === 'all' ? 'border-transparent bg-orange-500/10 ring-4 ring-orange-500/30' : 'border-slate-200/80 bg-white/60 dark:border-white/10 dark:bg-white/5')}
               >
-                <div className="text-sm font-extrabold text-slate-900 dark:text-white">Semua bus</div>
+                <div className="text-sm font-extrabold text-slate-900 dark:text-white">{L('Semua bus', 'All buses')}</div>
                 <div className="mt-0.5 text-2xl font-black text-slate-900 dark:text-white">
                   {doneAll}
                   <span className="text-base font-bold text-slate-400">/{totalAll}</span>
@@ -300,9 +305,16 @@ export default function BusCheckView() {
           <Glass className="space-y-4 p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-xl font-black text-slate-900 dark:text-white">{effectiveBus === 'all' ? 'Semua bus' : effectiveBus}</div>
+                <div className="text-xl font-black text-slate-900 dark:text-white">{effectiveBus === 'all' ? L('Semua bus', 'All buses') : effectiveBus}</div>
                 <div className="text-[15px] text-slate-600 dark:text-slate-300">
-                  <b className="text-emerald-600 dark:text-emerald-400">{selStat.done} sudah naik</b> • <b className="text-rose-600 dark:text-rose-400">{selStat.total - selStat.done} belum</b> dari {selStat.total} penumpang
+                  <b className="text-emerald-600 dark:text-emerald-400">
+                    {selStat.done} {L('sudah naik', 'boarded')}
+                  </b>{' '}
+                  •{' '}
+                  <b className="text-rose-600 dark:text-rose-400">
+                    {selStat.total - selStat.done} {L('belum', 'not yet')}
+                  </b>{' '}
+                  {L(`dari ${selStat.total} penumpang`, `of ${selStat.total} passengers`)}
                 </div>
               </div>
               {info && (
@@ -322,30 +334,30 @@ export default function BusCheckView() {
             </div>
             {info?.note && (
               <div className="flex items-start gap-2 rounded-2xl bg-amber-500/10 px-3.5 py-2.5 text-sm text-amber-900 dark:text-amber-200">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" /> {info.note}
+                <Info className="mt-0.5 h-4 w-4 shrink-0" /> {tr(info.note)}
               </div>
             )}
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <TextInput className="pl-10" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Cari nama / hall" aria-label="Cari penumpang" />
+                <TextInput className="pl-10" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L('Cari nama / hall', 'Search name / hall')} aria-label={L('Cari penumpang', 'Search passengers')} />
               </div>
               <Segmented
                 value={filter}
                 onChange={setFilter}
                 options={[
-                  { id: 'todo', label: 'Belum naik' },
-                  { id: 'done', label: 'Sudah' },
-                  { id: 'all', label: 'Semua' }
+                  { id: 'todo', label: L('Belum naik', 'Not boarded') },
+                  { id: 'done', label: L('Sudah', 'Boarded') },
+                  { id: 'all', label: L('Semua', 'All') }
                 ]}
               />
             </div>
 
             {people.length === 0 ? (
-              <EmptyState>{filter === 'todo' && !query ? 'Semua penumpang sudah naik. Puji Tuhan!' : 'Tidak ada nama yang cocok.'}</EmptyState>
+              <EmptyState>{filter === 'todo' && !query ? L('Semua penumpang sudah naik. Puji Tuhan!', 'All passengers have boarded. Praise the Lord!') : L('Tidak ada nama yang cocok.', 'No matching names.')}</EmptyState>
             ) : (
-              <ul className="grid gap-2 lg:grid-cols-2" aria-label="Daftar penumpang">
+              <ul className="grid gap-2 lg:grid-cols-2" aria-label={L('Daftar penumpang', 'Passenger list')}>
                 {people.map((p) => {
                   const c = legChecks[p.id];
                   return (
@@ -364,10 +376,10 @@ export default function BusCheckView() {
                           <span className="block truncate text-[15px] font-bold text-slate-900 dark:text-white">{p.name}</span>
                           <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
                             {[effectiveBus === 'all' ? p.bus : '', p.hall].filter(Boolean).join(' • ')}
-                            {c && ` • naik ${timeOf(c.at)}${c.by ? ` (${c.by})` : ''}`}
+                            {c && ` • ${L('naik', 'boarded')} ${timeOf(c.at)}${c.by ? ` (${c.pending ? L(c.by, 'You (not sent yet)') : c.by})` : ''}`}
                           </span>
                         </span>
-                        {c?.pending && <Pill className="shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-300">antre</Pill>}
+                        {c?.pending && <Pill className="shrink-0 bg-amber-500/15 text-amber-700 dark:text-amber-300">{L('antre', 'queued')}</Pill>}
                       </button>
                     </li>
                   );
@@ -376,31 +388,34 @@ export default function BusCheckView() {
             )}
             {data?.at && (
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Diperbarui {timeOf(data.at)} WIB • daftar dari spreadsheet panitia (disegarkan tiap 5 menit){data.stale ? ' • spreadsheet sesaat tidak terjangkau, memakai data terakhir' : ''}.
+                {L('Diperbarui', 'Updated')} {timeOf(data.at)} WIB • {L('daftar dari spreadsheet panitia (disegarkan tiap 5 menit)', 'list from the committee spreadsheet (refreshed every 5 minutes)')}
+                {data.stale ? L(' • spreadsheet sesaat tidak terjangkau, memakai data terakhir', ' • spreadsheet briefly unreachable, using the latest data') : ''}.
               </p>
             )}
           </Glass>
         </>
       )}
 
-      {data && !roster.length && !loading && <EmptyState>Daftar penumpang bus belum tersedia dari spreadsheet panitia.</EmptyState>}
+      {data && !roster.length && !loading && <EmptyState>{L('Daftar penumpang bus belum tersedia dari spreadsheet panitia.', 'The bus passenger list is not available yet from the committee spreadsheet.')}</EmptyState>}
 
       {groups && (
         <Glass className="space-y-3 p-4 sm:p-5">
           <div className="flex items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
-            <PieChart className="h-5 w-5 text-orange-500" /> Rekap Pilihan Bus Peserta (anonim)
+            <PieChart className="h-5 w-5 text-orange-500" /> {L('Rekap Pilihan Bus Peserta (anonim)', 'Participant bus choice summary (anonymous)')}
           </div>
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
             {Object.entries(BUS_GROUPS).map(([id, g]) => (
               <Inset key={id} className="p-3.5">
                 <div className="text-2xl font-black text-slate-900 dark:text-white">{groups.counts?.[id] || 0}</div>
-                <div className="text-sm font-bold text-slate-600 dark:text-slate-300">{g.short}</div>
+                <div className="text-sm font-bold text-slate-600 dark:text-slate-300">{tr(g.short)}</div>
               </Inset>
             ))}
           </div>
           <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Dari {groups.total || 0} peserta yang sudah menjawab di aplikasi. Hanya jumlah yang tersimpan — tanpa nama. Perkiraan: peserta yang belum membuka aplikasi tidak terhitung, dan
-            dua peserta dengan nama login yang persis sama terhitung satu.
+            {L(
+              `Dari ${groups.total || 0} peserta yang sudah menjawab di aplikasi. Hanya jumlah yang tersimpan — tanpa nama. Perkiraan: peserta yang belum membuka aplikasi tidak terhitung, dan dua peserta dengan nama login yang persis sama terhitung satu.`,
+              `From ${groups.total || 0} participants who answered in the app. Only counts are stored — no names. Estimate: participants who have not opened the app are not counted, and two participants with exactly the same sign-in name count as one.`
+            )}
           </p>
         </Glass>
       )}
@@ -408,29 +423,30 @@ export default function BusCheckView() {
       {isAdmin && roster.length > 0 && (
         <div className="flex justify-end">
           <Btn variant="ghost" icon={Trash2} onClick={() => setConfirmReset(true)}>
-            Kosongkan absensi {leg === 'depart' ? 'berangkat' : 'pulang'}
+            {leg === 'depart' ? L('Kosongkan absensi berangkat', 'Clear departure check') : L('Kosongkan absensi pulang', 'Clear return check')}
           </Btn>
         </div>
       )}
       <Modal
         open={confirmReset}
         onClose={() => setConfirmReset(false)}
-        title="Kosongkan absensi?"
+        title={L('Kosongkan absensi?', 'Clear boarding check?')}
         icon={Trash2}
         gradient="from-rose-500 to-pink-600"
         footer={
           <>
             <Btn variant="ghost" onClick={() => setConfirmReset(false)}>
-              Batal
+              {L('Batal', 'Cancel')}
             </Btn>
             <Btn variant="danger" onClick={doReset}>
-              Ya, kosongkan
+              {L('Ya, kosongkan', 'Yes, clear')}
             </Btn>
           </>
         }
       >
         <p className="text-[15px] text-slate-600 dark:text-slate-300">
-          Semua centang perjalanan <b>{leg === 'depart' ? 'berangkat (24 Des)' : 'pulang (26 Des)'}</b> di semua bus akan dihapus. Gunakan hanya setelah uji coba.
+          {L('Semua centang perjalanan', 'All checkmarks for the')} <b>{leg === 'depart' ? L('berangkat (24 Des)', 'departure (24 Dec)') : L('pulang (26 Des)', 'return (26 Dec)')}</b>{' '}
+          {L('di semua bus akan dihapus. Gunakan hanya setelah uji coba.', 'trip on all buses will be deleted. Use only after a test run.')}
         </p>
       </Modal>
     </div>

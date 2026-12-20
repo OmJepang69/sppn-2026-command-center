@@ -48,7 +48,8 @@ self.addEventListener('activate', (event) => {
 async function networkFirstPage(request) {
   const shell = await caches.open(SHELL);
   // Halaman panduan (/panduan) disimpan terpisah agar tidak menimpa cangkang aplikasi.
-  const key = new URL(request.url).pathname.startsWith('/panduan') ? '/panduan/' : '/';
+  const path = new URL(request.url).pathname;
+  const key = path.startsWith('/panduan/en') ? '/panduan/en/' : path.startsWith('/panduan') ? '/panduan/' : '/';
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 4000);

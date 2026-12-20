@@ -184,6 +184,19 @@ function normCustomMenus(list) {
   }));
 }
 
+// Terjemahan English dari Koordinator: { [kunci]: { s: teks Indonesia, e: English } }
+function normTranslations(v) {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  for (const [k, t] of Object.entries(v)) {
+    if (!t || typeof t !== 'object') continue;
+    const s = str(t.s);
+    const e = str(t.e);
+    if (s && e) out[k] = { s, e };
+  }
+  return out;
+}
+
 export function normalizeShared(doc) {
   const d = doc && typeof doc === 'object' ? doc : {};
   const transport = unwrap(d.transport, DEFAULT_TRANSPORT, 'object');
@@ -256,6 +269,7 @@ export function normalizeShared(doc) {
     hymnsPpt: normHymns(unwrap(d.hymnsPpt, DEFAULT_SHARED.hymnsPpt, 'array')),
     prayer: normPrayer(unwrap(d.prayer, undefined, 'object')),
     interestForm: normInterestForm(unwrap(d.interestForm, undefined, 'object')),
+    translations: normTranslations(unwrap(d.translations, {}, 'object')),
     customState: d.customState && typeof d.customState === 'object' ? d.customState : {},
     shepherdingLogs: Object.values(d.shepherdingLogs || {})
       .filter((l) => l && l.id)

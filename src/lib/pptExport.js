@@ -1,6 +1,7 @@
 // Membuat file HTML presentasi kidung offline (dibuka di laptop proyektor tanpa internet).
 // KEAMANAN: semua teks dirender lewat textContent (bukan innerHTML) & JSON di-escape,
 // sehingga lirik/judul berisi <script> tidak dapat dieksekusi.
+import { L, tr, getLang } from './i18n.js';
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -9,9 +10,9 @@ function escapeHtml(s) {
 export function buildStandalonePptHtml(hymnList, eventTitle = 'SPPN 2026') {
   const slides = [];
   hymnList.forEach((h) => {
-    slides.push({ type: 'cover', code: h.code, title: h.title, keySig: h.keySig, note: h.note || '' });
+    slides.push({ type: 'cover', code: h.code, title: tr(h.title), keySig: h.keySig, note: tr(h.note || '') });
     (h.slides || []).forEach((s) => {
-      slides.push({ type: 'lyric', code: h.code, title: h.title, keySig: h.keySig, label: s.label, text: s.text });
+      slides.push({ type: 'lyric', code: h.code, title: tr(h.title), keySig: h.keySig, label: tr(s.label), text: tr(s.text) });
     });
   });
 
@@ -23,12 +24,12 @@ export function buildStandalonePptHtml(hymnList, eventTitle = 'SPPN 2026') {
     .replace(/\u2029/g, '\\u2029');
 
   return `<!DOCTYPE html>
-<html lang="id">
+<html lang="${getLang()}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
-<title>PPT Kidung — ${escapeHtml(eventTitle)}</title>
+<title>${escapeHtml(L('PPT Kidung', 'Hymn Slides'))} — ${escapeHtml(eventTitle)}</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #0B172A; color: #fff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; user-select: none; }
@@ -47,9 +48,9 @@ export function buildStandalonePptHtml(hymnList, eventTitle = 'SPPN 2026') {
   <div class="bar">
     <div id="meta"></div>
     <div class="btns">
-      <button id="prev">&larr; Sebelumnya</button>
-      <button id="next">Berikutnya &rarr;</button>
-      <button id="fs">Layar Penuh</button>
+      <button id="prev">&larr; ${escapeHtml(L('Sebelumnya', 'Previous'))}</button>
+      <button id="next">${escapeHtml(L('Berikutnya', 'Next'))} &rarr;</button>
+      <button id="fs">${escapeHtml(L('Layar Penuh', 'Full Screen'))}</button>
     </div>
   </div>
   <script>
@@ -69,7 +70,7 @@ export function buildStandalonePptHtml(hymnList, eventTitle = 'SPPN 2026') {
         st.appendChild(el('div', 'badge', s.code + ' \\u2014 ' + s.title + ' \\u2022 ' + s.label));
         st.appendChild(el('div', 'lyric', s.text));
       }
-      document.getElementById('meta').textContent = 'Slide ' + (i + 1) + ' / ' + slides.length + ' \\u2022 Panah \\u2190 \\u2192 atau Spasi';
+      document.getElementById('meta').textContent = 'Slide ' + (i + 1) + ' / ' + slides.length + ' \\u2022 ' + ${JSON.stringify(L('Panah \u2190 \u2192 atau Spasi', 'Arrows \u2190 \u2192 or Space'))};
     }
     function next() { if (i < slides.length - 1) { i++; render(); } }
     function prev() { if (i > 0) { i--; render(); } }

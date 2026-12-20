@@ -5,6 +5,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/panduan/en",
+      "destination": "/panduan/en/index.html"
+    },
+    {
+      "source": "/panduan/en/",
+      "destination": "/panduan/en/index.html"
+    },
+    {
       "source": "/panduan",
       "destination": "/panduan/index.html"
     },

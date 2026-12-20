@@ -22,6 +22,7 @@ import {
   isLimitedRole,
   canBusCheck
 } from '../../shared/permissions.js';
+import { msg, ROLE_LABELS_EN } from './i18n.js';
 
 const DEFAULT_DB_URL = 'https://church-need-3d4d1-default-rtdb.asia-southeast1.firebasedatabase.app';
 export const DB_URL = String(process.env.FIREBASE_DB_URL || DEFAULT_DB_URL).trim().replace(/\/+$/, '');
@@ -66,9 +67,16 @@ const DB_SECRET = process.env.FIREBASE_DB_SECRET ? String(process.env.FIREBASE_D
 
 export function serverStatus() {
   const problems = [];
-  if (!SERVICE_ACCOUNT && !DB_SECRET) problems.push('FIREBASE_SERVICE_ACCOUNT atau FIREBASE_DB_SECRET belum diatur');
-  if (!/^https:\/\//.test(DB_URL)) problems.push('FIREBASE_DB_URL tidak valid');
-  return { ready: problems.length === 0, problems };
+  const problemsEn = [];
+  if (!SERVICE_ACCOUNT && !DB_SECRET) {
+    problems.push('FIREBASE_SERVICE_ACCOUNT atau FIREBASE_DB_SECRET belum diatur');
+    problemsEn.push('FIREBASE_SERVICE_ACCOUNT or FIREBASE_DB_SECRET is not set');
+  }
+  if (!/^https:\/\//.test(DB_URL)) {
+    problems.push('FIREBASE_DB_URL tidak valid');
+    problemsEn.push('FIREBASE_DB_URL is not valid');
+  }
+  return { ready: problems.length === 0, problems, problemsEn };
 }
 
 function sessionKey() {
@@ -165,21 +173,21 @@ export async function readJsonBody(req, maxBytes = 1_500_000) {
     try {
       return JSON.parse(req.body || '{}');
     } catch {
-      throw Object.assign(new Error('Format JSON tidak valid'), { status: 400 });
+      throw Object.assign(new Error('Format JSON tidak valid'), { status: 400, en: 'Invalid JSON format' });
     }
   }
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > maxBytes) throw Object.assign(new Error('Payload terlalu besar'), { status: 413 });
+    if (size > maxBytes) throw Object.assign(new Error('Payload terlalu besar'), { status: 413, en: 'Payload too large' });
     chunks.push(chunk);
   }
   const text = Buffer.concat(chunks).toString('utf8');
   try {
     return text ? JSON.parse(text) : {};
   } catch {
-    throw Object.assign(new Error('Format JSON tidak valid'), { status: 400 });
+    throw Object.assign(new Error('Format JSON tidak valid'), { status: 400, en: 'Invalid JSON format' });
   }
 }
 
@@ -191,7 +199,7 @@ export function clientIp(req) {
 export function allowMethods(req, res, methods) {
   if (!methods.includes(req.method)) {
     res.setHeader('Allow', methods.join(', '));
-    send(res, 405, { error: 'Metode tidak diizinkan' });
+    send(res, 405, { error: msg(req, 'Metode tidak diizinkan', 'Method not allowed') });
     return false;
   }
   return true;
@@ -225,7 +233,10 @@ export async function loadSecure() {
   if (!secure || !secure.pins) {
     const adminPin = process.env.SPPN_ADMIN_PIN;
     if (!validatePinFormat(adminPin)) {
-      throw Object.assign(new Error('SPPN_ADMIN_PIN belum diatur di Vercel (min. 4 karakter huruf/angka).'), { status: 503 });
+      throw Object.assign(new Error('SPPN_ADMIN_PIN belum diatur di Vercel (min. 4 karakter huruf/angka).'), {
+        status: 503,
+        en: 'SPPN_ADMIN_PIN is not set in Vercel (min. 4 letters/numbers).'
+      });
     }
     let preset = {};
     try {
@@ -288,7 +299,10 @@ export async function updatePins(changes) {
     } else if (validatePinFormat(value)) {
       rec = { mode: 'pin', ...hashPin(value) };
     } else {
-      throw Object.assign(new Error(`PIN ${ROLE_LABELS[roleId]} harus 4–32 karakter huruf/angka.`), { status: 400 });
+      throw Object.assign(new Error(`PIN ${ROLE_LABELS[roleId]} harus 4–32 karakter huruf/angka.`), {
+        status: 400,
+        en: `The PIN for ${ROLE_LABELS_EN[roleId] || ROLE_LABELS[roleId]} must be 4–32 letters/numbers.`
+      });
     }
     patch[`pins/${roleId}`] = rec;
     patch[`versions/${roleId}`] = (Number(secure.versions?.[roleId]) || 1) + 1;
@@ -373,19 +387,19 @@ export function readToken(req) {
 export async function requireSession(req, res) {
   const payload = readToken(req);
   if (!payload) {
-    send(res, 401, { error: 'Sesi tidak valid atau kedaluwarsa. Silakan login ulang.' });
+    send(res, 401, { error: msg(req, 'Sesi tidak valid atau kedaluwarsa. Silakan login ulang.', 'Your session is invalid or has expired. Please sign in again.') });
     return null;
   }
   const secure = await loadSecure();
   const currentVersion = Number(secure.versions?.[payload.r]) || 1;
   const mode = secure.pins?.[payload.r]?.mode;
   if (payload.v !== currentVersion || mode === 'locked') {
-    send(res, 401, { error: 'PIN peran telah diganti Koordinator. Silakan login ulang.' });
+    send(res, 401, { error: msg(req, 'PIN peran telah diganti Koordinator. Silakan login ulang.', 'The Coordinator has changed the PIN for your role. Please sign in again.') });
     return null;
   }
   const revokedAt = Number(secure.revoked?.[payload.mk]) || 0;
   if (revokedAt && payload.iat <= revokedAt) {
-    send(res, 401, { error: 'Anda telah dikeluarkan dari daftar anggota oleh Koordinator.' });
+    send(res, 401, { error: msg(req, 'Anda telah dikeluarkan dari daftar anggota oleh Koordinator.', 'The Coordinator has removed you from the member list.') });
     return null;
   }
   return { session: payload, secure };
@@ -400,7 +414,7 @@ const MAX_STRING = 20_000;
 const URL_FIELD = /(url|href|link)$/i;
 
 export function sanitizeValue(value, depth = 0, keyName = '') {
-  if (depth > MAX_DEPTH) throw Object.assign(new Error('Struktur data terlalu dalam'), { status: 400 });
+  if (depth > MAX_DEPTH) throw Object.assign(new Error('Struktur data terlalu dalam'), { status: 400, en: 'Data structure is too deep' });
   if (value === null || value === undefined) return null;
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -410,13 +424,13 @@ export function sanitizeValue(value, depth = 0, keyName = '') {
     return s;
   }
   if (Array.isArray(value)) {
-    if (value.length > 1000) throw Object.assign(new Error('Daftar terlalu panjang'), { status: 400 });
+    if (value.length > 1000) throw Object.assign(new Error('Daftar terlalu panjang'), { status: 400, en: 'List is too long' });
     return value.map((v) => sanitizeValue(v, depth + 1, keyName));
   }
   if (typeof value === 'object') {
     const out = {};
     const entries = Object.entries(value);
-    if (entries.length > 500) throw Object.assign(new Error('Objek terlalu besar'), { status: 400 });
+    if (entries.length > 1500) throw Object.assign(new Error('Objek terlalu besar'), { status: 400, en: 'Object is too large' });
     for (const [k, v] of entries) {
       if (!isSafeKey(k)) continue;
       out[k] = sanitizeValue(v, depth + 1, k);
@@ -428,13 +442,13 @@ export function sanitizeValue(value, depth = 0, keyName = '') {
 
 export function validateSection(path, value) {
   const type = SECTION_TYPES[path];
-  if (type === 'array' && !Array.isArray(value)) throw Object.assign(new Error(`${path} harus berupa daftar`), { status: 400 });
+  if (type === 'array' && !Array.isArray(value)) throw Object.assign(new Error(`${path} harus berupa daftar`), { status: 400, en: `${path} must be a list` });
   if (type === 'object' && (typeof value !== 'object' || value === null || Array.isArray(value))) {
-    throw Object.assign(new Error(`${path} harus berupa objek`), { status: 400 });
+    throw Object.assign(new Error(`${path} harus berupa objek`), { status: 400, en: `${path} must be an object` });
   }
   const bytes = Buffer.byteLength(JSON.stringify(value));
   const max = SECTION_MAX_BYTES[path] || DEFAULT_SECTION_MAX_BYTES;
-  if (bytes > max) throw Object.assign(new Error(`Data ${path} terlalu besar (${bytes} > ${max} byte)`), { status: 413 });
+  if (bytes > max) throw Object.assign(new Error(`Data ${path} terlalu besar (${bytes} > ${max} byte)`), { status: 413, en: `${path} data is too large (${bytes} > ${max} bytes)` });
 }
 
 export function newId() {

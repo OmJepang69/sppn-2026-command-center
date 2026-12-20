@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPPN 2026 Command Center Guide</title>
+<meta name="description" content="Complete user guide to the SPPN 2026 Command Center for participants, serving teams, bus PICs and coordinators.">
+<meta name="theme-color" content="#13235B">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="alternate" hreflang="id" href="/panduan">
+<link rel="alternate" hreflang="en" href="/panduan/en/">
+<script src="/panduan/panduan.js" defer></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#141a33,#e9ecf8);--mute:light-dark(#566079,#a7afc9);
+--navy:#13235B;--navy2:light-dark(#1c2f74,#18245a);--or:#E8692E;--or-ink:light-dark(#b8461a,#ff9a63);
+--soft:light-dark(#f3f5fb,#121b40);--line:light-dark(#e1e5f0,#25315f);--card:light-dark(#ffffff,#111a3d);
+--ok:light-dark(#0f8a5f,#4fd4a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5.4vw,56px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;letter-spacing:-.015em}
+h3{font-size:21px;font-weight:700;line-height:1.25}
+p{margin:.5em 0}
+a{color:var(--or-ink)}
+img{max-width:100%;display:block}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.band{padding-block:clamp(36px,6vw,84px)}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--mute);max-width:62ch}
+.k{display:inline-block;font-weight:700;font-size:14px;color:var(--or-ink);margin-bottom:10px}
+
+/* hero */
+.hero{background:var(--navy);color:#fff;padding-block:clamp(36px,6vw,72px) 0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.hero .k{color:#ffb38c}
+.hero p{color:#c9d2f2}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 clamp(28px,5vw,64px)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:14px;font-weight:700;text-decoration:none;font-size:16px;border:0;cursor:pointer}
+.btn.or{background:var(--or);color:#fff}
+.btn.gh{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #ffb38c;outline-offset:3px}
+.phones{display:flex;justify-content:center;align-items:flex-end;gap:0;position:relative;height:clamp(360px,44vw,560px)}
+.phones .ph{width:38%;max-width:240px;margin-bottom:-40px}
+.phones .ph:nth-child(1){transform:translateX(18%) rotate(-6deg);z-index:1}
+.phones .ph:nth-child(2){z-index:2;width:42%;max-width:262px;margin-bottom:-10px}
+.phones .ph:nth-child(3){transform:translateX(-18%) rotate(6deg);z-index:1}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:22px;color:#fff}
+.facts b{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:28px;display:block;line-height:1}
+.facts span{font-size:14px;color:#c9d2f2}
+.hero .wrap.langrow{display:flex;justify-content:flex-end;margin-top:calc(-1 * clamp(12px,3vw,40px));margin-bottom:14px}
+.lang{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.lang:hover{background:rgba(255,255,255,.18)}
+.lang b{font-size:12px;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--or);color:#fff}
+
+/* frames */
+.ph{background:#0d1020;border-radius:30px;padding:8px;box-shadow:0 18px 50px rgba(5,10,40,.35)}
+.ph img{border-radius:23px;width:100%;cursor:zoom-in}
+.br{background:light-dark(#e9ecf5,#1a2450);border-radius:14px;padding:30px 6px 6px;position:relative;box-shadow:0 14px 44px rgba(10,20,60,.16)}
+.br::before{content:"";position:absolute;top:11px;left:14px;width:9px;height:9px;border-radius:50%;background:#ff6159;box-shadow:15px 0 #ffbd2e,30px 0 #28c941}
+.br img{border-radius:9px;width:100%;cursor:zoom-in}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;text-align:center}
+
+/* nav */
+.toc{position:sticky;top:0;z-index:20;background:light-dark(rgba(255,255,255,.92),rgba(11,18,48,.92));backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.toc a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:9px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
+.toc a:hover{background:var(--soft)}
+.toc a.lang-t{margin-inline-start:auto;border:1px solid var(--line);color:var(--or-ink)}
+@media(max-width:900px){.toc{position:static}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.step{background:var(--soft);border-radius:22px;padding:22px}
+.step i{font-style:normal;display:inline-flex;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;background:var(--or);color:#fff;font-weight:800;font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin-bottom:12px}
+.step p{color:var(--mute);margin:0}
+.step code{background:var(--card);padding:2px 7px;border-radius:7px;font-size:14px;border:1px solid var(--line)}
+
+/* feature rows */
+.sec-head{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;margin-bottom:clamp(24px,4vw,44px)}
+.who{display:inline-flex;gap:8px;align-items:center;font-weight:700;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(22px,4vw,56px);align-items:center;padding-block:clamp(22px,3.5vw,40px);border-top:1px solid var(--line)}
+.feat.ph-side{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.feat.ph-side .media{max-width:300px;justify-self:center;width:100%}
+.feat.rev .txt{order:2}
+.feat ol,.feat ul{padding-left:1.25em;margin:.6em 0}
+.feat li{margin:.35em 0}
+.feat .tip{background:light-dark(#fff3ec,#2a1c22);border-radius:14px;padding:12px 14px;font-size:15px;margin-top:12px}
+.feat .tip b{color:var(--or-ink)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.navy{background:var(--navy);color:#fff}
+.navy .lead,.navy p,.navy li{color:#c9d2f2}
+.navy .k{color:#ffb38c}
+.navy .feat{border-color:rgba(255,255,255,.14)}
+.navy .tip{background:rgba(255,255,255,.08)}
+.navy .tip b{color:#ffb38c}
+.navy h3{color:#fff}
+.soft{background:var(--soft)}
+
+/* role table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border-radius:18px;overflow:hidden}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{background:var(--navy);color:#fff;font-weight:700}
+td.y{color:var(--ok);font-weight:700}
+td.n{color:var(--mute)}
+.legend{font-size:14px;color:var(--mute);margin-top:10px}
+
+/* admin grid */
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:28px}
+.tab{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.tab h3{font-size:18px;margin-bottom:6px}
+.tab p{color:var(--mute);margin:0;font-size:15px}
+
+/* privacy */
+.priv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:28px}
+.priv div{border-radius:20px;padding:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.priv h3{font-size:18px;margin-bottom:6px}
+
+/* faq */
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:44px;align-items:center}
+summary::after{content:"+";font-size:24px;color:var(--or-ink);flex:none}
+details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin:0 0 14px;max-width:75ch}
+
+footer{background:var(--navy);color:#c9d2f2;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px;justify-content:space-between;padding-block:30px}
+footer a{color:#ffb38c}
+
+dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1400px);max-height:94vh}
+dialog::backdrop{background:rgba(5,8,25,.82)}
+dialog img{max-height:90vh;width:auto;margin:auto;border-radius:12px}
+dialog button{position:fixed;top:14px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#13235B;font-size:22px;cursor:pointer}
+
+@media(max-width:860px){
+ .hero .wrap,.feat,.feat.ph-side{grid-template-columns:minmax(0,1fr)}
+ .feat.rev .txt{order:0}
+ .steps{grid-template-columns:minmax(0,1fr)}
+ .phones{height:auto;margin-top:10px}
+ .phones .ph{margin-bottom:-60px}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}.stack td:first-child{font-weight:700;padding-inline-start:0}.stack td:first-child::before{display:none}.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="wrap langrow"><a class="lang" href="/panduan" hreflang="id" lang="id"><b>ID</b> Bahasa Indonesia</a></div>
+ <div class="wrap">
+  <div>
+   <span class="k">Official guide • December 2026</span>
+   <h1>SPPN 2026 Command Center Guide</h1>
+   <p class="lead" style="color:#c9d2f2">One web app for participants, serving teams, bus PICs and coordinators of SPPN “Saksi-Saksi Kristus yang Setia” (Faithful Witnesses of Christ) — Hall 1 Bandung, 24–26 December 2026. Schedule, buses, hymns, materials, FTTI Interest, bus boarding checks and Admin Studio all in one place, and it keeps working even when the signal in the hall is weak.</p>
+   <div class="cta">
+    <a class="btn or" href="/?lang=en">Open the app</a>
+    <a class="btn gh" href="#mulai">Start here</a>
+   </div>
+   <div class="facts">
+    <div><b>4</b><span>user types</span></div>
+    <div><b>Live</b><span>changes reach every phone</span></div>
+    <div><b>Offline</b><span>can be installed on your home screen</span></div>
+   </div>
+  </div>
+  <div class="phones" aria-label="The app on a phone">
+   <div class="ph"><img src="/panduan/img/m-login-peserta-isi.jpg" alt="Participant sign-in panel with the group bus question"></div>
+   <div class="ph"><img src="/panduan/img/m-home-peserta.jpg" alt="Participant Home screen with countdown"></div>
+   <div class="ph"><img src="/panduan/img/m-bus-saya.jpg" alt="My Bus card showing the bus, meeting point and PIC"></div>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Table of contents">
+ <div class="wrap">
+  <a href="#mulai">Start</a><a href="#akses">Who sees what</a><a href="#peserta">Participants</a><a href="#tim">Serving teams</a><a href="#bus">Bus PIC</a><a href="#koordinator">Coordinator</a><a href="#offline">Offline & calendar</a><a href="#privasi">Security</a><a href="#faq">FAQ</a><a class="lang-t" href="/panduan" hreflang="id" lang="id">Bahasa Indonesia</a>
+ </div>
+</nav>
+
+<main>
+<section class="band" id="mulai">
+ <div class="wrap">
+  <span class="k">Get started in 1 minute</span>
+  <h2>Open the link, choose a panel, sign in</h2>
+  <p class="lead">No need to download anything from the Play Store or App Store. The app runs in the browser on your phone or laptop, and you can install it on your home screen like a normal app.</p>
+  <div class="steps">
+   <div class="step"><i>1</i><h3>Open the link</h3><p>Type <code>sppn2026.vercel.app</code> or scan the QR code put up by the committee at the FTT Corner / registration desk. Tap <b>EN</b> at the top right to switch the app to English.</p></div>
+   <div class="step"><i>2</i><h3>Choose a panel</h3><p>The <b>Participant</b> panel opens automatically. Serving teams & bus PICs use the link <code>…/#/tim</code> or the button “Serving team / committee? Sign in here”.</p></div>
+   <div class="step"><i>3</i><h3>Enter your name (and PIN)</h3><p>Participants only need their name + an answer to the bus question. Team members choose their role, then enter the role PIN from the Coordinator.</p></div>
+  </div>
+  <p class="legend">The screenshots in this guide show the app in Indonesian. In English mode the buttons and menus are in English, in the same places.</p>
+  <div class="pair" style="margin-top:32px">
+   <figure><div class="br"><img src="/panduan/img/d-login-tim.jpg" alt="Team sign-in panel: choose role, name, PIN"></div><figcaption>Team panel: choose role → name → PIN</figcaption></figure>
+   <figure><div class="br"><img src="/panduan/img/d-home-tim.jpg" alt="Serving team Home screen"></div><figcaption>Team Home after signing in (“Live” status at the top right)</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band soft" id="akses">
+ <div class="wrap">
+  <span class="k">Access rights</span>
+  <h2>Who sees what</h2>
+  <p class="lead">The server checks every change against your role. Buttons you are not allowed to use are hidden, and even if someone forces it, the server refuses.</p>
+  <div class="scroll" style="margin-top:26px">
+   <table class="stack">
+    <thead><tr><th>Feature</th><th>Participant</th><th>Bus PIC</th><th>Serving team</th><th>Coordinator</th></tr></thead>
+    <tbody>
+     <tr><td>Schedule, hymns, materials, preparation, daily prayer</td><td class="y">View</td><td class="y">View</td><td class="y">View</td><td class="y">View + edit</td></tr>
+     <tr><td>My Bus & FTTI Interest form</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes + summary</td></tr>
+     <tr><td>Bus boarding check</td><td class="n">—</td><td class="y">Tick</td><td class="n">—</td><td class="y">Monitor + clear</td></tr>
+     <tr><td>Team schedule, Group Timer 45', Rooms & Youth</td><td class="n">—</td><td class="n">—</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+     <tr><td>FTTI division progress</td><td class="n">—</td><td class="n">—</td><td class="y">View; edit own division</td><td class="y">All divisions</td></tr>
+     <tr><td>Live Members & activity log</td><td class="n">—</td><td class="n">—</td><td class="y">View</td><td class="y">View + delete</td></tr>
+     <tr><td>Admin Studio (display, menus, PINs, backup)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="y">Full</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <p class="legend">Serving teams = Music & Choir, GT Team, FTT Corner & Duty, Camera & Documentation, Testimony Team. Music & Choir can also edit the Hymn PPT slides.</p>
+ </div>
+</section>
+
+<section class="band" id="peserta">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Part 1</span><h2>For participants</h2></div><span class="who">Participant panel • no PIN</span></div>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Sign in & answer the bus question</h3>
+    <ol>
+     <li>Enter your <b>full name</b> as registered.</li>
+     <li>Answer “Are you taking the group bus from Jakarta?”: <b>departure & return</b>, <b>departure only</b>, <b>return only</b>, or <b>not taking the bus</b>.</li>
+     <li>Tap <b>Sign in</b>. The schedule & bus info adjust to your answer.</li>
+    </ol>
+    <div class="tip"><b>Chose the wrong option?</b> Change it at any time with the “Change” link on the My Bus card or in Preparation → Bus & Location.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-login-peserta.jpg" alt="Participant sign-in panel"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Home: countdown & shortcuts</h3>
+    <p>A countdown to the next event (tap <b>Switch ⇄</b> to change it), shortcut cards for Schedule, FTTI Interest, Hymns & Materials, Preparation, and “Next on the agenda”, which follows the current time.</p>
+    <p>Bottom bar on phones: <b>Home • Schedule • FTTI • Hymns • Preparation</b>. The magnifying-glass icon at the top opens search.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-home-peserta.jpg" alt="Participant Home screen"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>My Bus — bus, meeting point & PIC</h3>
+    <ol>
+     <li>The app immediately looks up your name in the committee’s bus list.</li>
+     <li>Tap <b>“This is me →”</b> next to the right name.</li>
+     <li>The card shows your <b>bus</b>, <b>departure meeting point</b>, <b>bus PIC</b>, notes, and the departure (24 Dec) & return (26 Dec) times.</li>
+    </ol>
+    <p>The Bus No. on your ID Card is filled in automatically. Phone numbers from the spreadsheet are <b>never</b> shown.</p>
+    <div class="tip"><b>Can’t find your name?</b> Try just your first name or another spelling, or ask your local bus PIC.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-bus-saya.jpg" alt="My Bus card"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Participant schedule by day</h3>
+    <p>Choose Thursday/Friday/Saturday and filter by category (Message Sessions, FTTI, Grouping, Rooms & Meals, Transport). Tap the circle to the left of an item to mark it <b>Not yet → In progress → Done</b>, and save your own <b>Notes</b>.</p>
+    <p>Items labelled “Jakarta Bus” only appear if you are taking the bus for that trip.</p>
+    <div class="tip"><b>New:</b> <b>Save to Calendar</b> & a <b>Calendar</b> button on each item — see the Offline & calendar section.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-jadwal.jpg" alt="Participant schedule"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>FTTI Interest & e-card</h3>
+    <ol>
+     <li>Open the <b>FTTI</b> menu (or scan the QR code at the FTT Corner — it goes straight to the form).</li>
+     <li>Fill in your interest in consecrating yourself honestly; questions marked as required must be answered.</li>
+     <li>Submit, then download your <b>Interest Card e-card</b>. The formal photo for the e-card stays on your phone and is not sent to the server.</li>
+    </ol>
+    <p>High-school students can sign up for the <b>Consecrated Ones</b> group. You can update your answers by submitting again from the same phone.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-minat.jpg" alt="FTTI Interest form"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Hymns & Materials</h3>
+    <p><b>Hymns</b>: lyrics slide by slide (S. 603, NS 955, K. 241, etc.) — swipe for the next verse, great for memorizing. Lyrics stay in Indonesian, as they are sung, unless the Coordinator adds official English lyrics. <b>Materials & Messages</b>: digital PDF handouts (open each message or download), outlines of the 5 Messages with key verses, and your own notes for each message.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-materi.jpg" alt="Materials and messages"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Preparation: packing list, bus & location, rules</h3>
+    <ul>
+     <li><b>Packing list</b>: tick items by category; <b>REQUIRED</b> items are marked; filter Not yet / Ready. Saved on your phone.</li>
+     <li><b>Bus & Location</b>: My Bus, the address of Hall 1 Bandung, a map, emergency contacts.</li>
+     <li><b>Rules</b>: 5 sections; red = not allowed, blue = times.</li>
+    </ul>
+    <div class="tip"><b>Important:</b> the committee does not provide lunch during the bus trip — bring your own food.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-packing.jpg" alt="Packing list"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>ID Card & Daily Prayer Burden</h3>
+    <p>On Home: fill in your Sport Hall Team, Room No. and Bus No. (saved on your phone only), with an <b>Emergency Contacts</b> button. The <b>Daily Prayer Burden</b> card lists prayer points for each day that you can tick as “prayed for”.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-doa.jpg" alt="ID card and prayer burden"></div></figure>
+  </article>
+ </div>
+</section>
+
+<section class="band navy" id="tim">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Part 2</span><h2>For serving teams</h2></div><span class="who" style="background:rgba(255,255,255,.1);color:#fff">Team panel • PIN per role</span></div>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>Schedule & Field</h3>
+    <p>Three sub-menus: <b>Daily Schedule</b> (including Pre-SPPN), <b>Group Timer 45'</b>, and <b>Rooms & Youth</b>. The <b>“View participant version”</b> button shows the schedule exactly as participants see it.</p>
+    <p>The labels <b>Team only</b> and <b>Participant version</b> show who each item is for.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-jadwal-tim.jpg" alt="Team version of the schedule"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>Group Timer 45'</h3>
+    <p>Four automatic phases: <b>Pray-Reading 10'</b> → <b>Share Notes 15'</b> → <b>Discuss the Outline 10'</b> → <b>Q&A & Prayer 10'</b>, with a bell at each phase change. The calculator below divides the speaking time in Phase 3 by the number of members.</p>
+    <div class="tip"><b>Tip:</b> a small timer stays visible in the corner when you switch menus.</div>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-timer.jpg" alt="45-minute Group Timer"></div></figure>
+  </article>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>Rooms & Youth</h3>
+    <p>A checklist for evening prayer & accompanying meals each night, plus the <b>Youth shepherding log</b>: record name, locality and prayer needs. This log is <b>private</b> — only signed-in team members can read it; only the person who wrote an entry or the Coordinator can edit/delete it.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-kamar.jpg" alt="Rooms and youth"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>FTTI Service Hub</h3>
+    <p>Progress for each division (Coordinator, Music & Choir, GT Team, Testimony, FTT Corner & duty, Camera). Each role can only change its own part. The <b>WhatsApp report</b> button copies a progress summary ready to send to the group.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-ftti-tim.jpg" alt="FTTI Service Hub"></div></figure>
+  </article>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>Hymn PPT & 5 Messages</h3>
+    <p>A projector-ready hymn deck: choose a theme (Royal Navy, Stage Black, etc.), set the font size, go full screen, use <b>Memorize</b> mode, and <b>download .pptx</b> for one song or all of them. Music & Choir can edit the slides. The 5 Messages sub-menu has interactive outlines + personal notes.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-ppt-kidung.jpg" alt="Hymn PPT"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>Live Members & quick search</h3>
+    <p><b>Live Members</b> shows who is online now, active today, or inactive — filter by role. Press <b>Ctrl + K</b> (or the magnifying-glass icon) to search hymns, messages, schedule items or the packing list.</p>
+    <p>The moon icon in the header turns on <b>dark mode</b>.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-search.jpg" alt="Quick search"></div></figure>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="bus">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Part 3</span><h2>For group bus PICs</h2></div><span class="who">Team panel • role “Group Bus PIC”</span></div>
+  <div class="feat" style="border-top:0;padding-top:0">
+   <div class="txt">
+    <p class="lead" style="margin-top:0">Bus boarding check for departure (24 Dec) and return (26 Dec), bus by bus — visible live to the Coordinator.</p>
+    <ol>
+     <li>Sign in via <b>…/#/tim</b>, choose <b>Group Bus PIC</b>, and enter your name & the PIN from the Coordinator.</li>
+     <li>Tap the <b>Boarding</b> menu in the bottom bar and choose the <b>Departure</b> or <b>Return</b> trip.</li>
+     <li>Choose your bus card. The “Not boarded” list appears.</li>
+     <li>Tap the name of each passenger who has boarded — the time & PIC name are recorded. Tap again to undo.</li>
+     <li>Press <b>Copy not boarded</b> to paste the list into the WhatsApp group.</li>
+    </ol>
+    <div class="tip"><b>No signal on the toll road?</b> Keep ticking. Ticks are saved on the phone (“queued”) and sent automatically as soon as the signal is back.</div>
+   </div>
+   <div class="pair">
+    <figure><div class="ph"><img src="/panduan/img/m-absensi-sebelum.jpg" alt="Boarding check before ticking"></div><figcaption>Before: choose a bus</figcaption></figure>
+    <figure><div class="ph"><img src="/panduan/img/m-absensi-sesudah.jpg" alt="Boarding check after ticking"></div><figcaption>After: time & PIC name recorded</figcaption></figure>
+   </div>
+  </div>
+  <p class="legend">The passenger list comes from the committee spreadsheet (updated every 5 minutes). Passengers who are not in the spreadsheet yet must be added to the spreadsheet first.</p>
+ </div>
+</section>
+
+<section class="band soft" id="koordinator">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Part 4</span><h2>For coordinators: Admin Studio</h2></div><span class="who">“Admin Studio” button in the header</span></div>
+  <figure><div class="br"><img src="/panduan/img/d-admin-event.jpg" alt="Admin Studio, Display and Announcement tab"></div><figcaption>Every change in Admin Studio appears on all devices right away.</figcaption></figure>
+  <div class="tabs">
+   <div class="tab"><h3>Display & Announcement</h3><p>Global announcement banner (Info/Success/Important/Emergency), event name & theme, Service Vision, countdown.</p></div>
+   <div class="tab"><h3>Custom Menus</h3><p>“+ Add New Menu”: your own menu with a checklist, information cards or link buttons; choose who can see & fill it in.</p></div>
+   <div class="tab"><h3>FTTI Interest</h3><p>QR code & PNG poster for participants, interest data summary (private), CSV export, and <b>Edit Form</b>: change/add questions.</p></div>
+   <div class="tab"><h3>Daily Prayer</h3><p>Card title, tick-off points for each day, prayer days (can be team-only), and the shared prayer burden.</p></div>
+   <div class="tab"><h3>Bahasa / English</h3><p>Review and edit the English version of the content (schedule, announcements, messages, menus, etc.). An empty field uses the built-in translation, or the Indonesian text if there is none.</p></div>
+   <div class="tab"><h3>PIN & Access</h3><p>Set a PIN per role, “No PIN”, or “Lock Role”. Changing a PIN automatically signs out that role’s old sessions.</p></div>
+   <div class="tab"><h3>Data & Backup</h3><p>Download a .json backup, import a backup, reset team data, reset this device’s personal data.</p></div>
+  </div>
+  <div class="pair" style="margin-top:28px">
+   <figure><div class="br"><img src="/panduan/img/d-admin-minat.jpg" alt="QR code and interest summary"></div><figcaption>FTTI Interest QR code & interest data summary</figcaption></figure>
+   <figure><div class="br"><img src="/panduan/img/d-absensi-koordinator.jpg" alt="Coordinator’s bus boarding monitor"></div><figcaption>Bus Boarding: who has not boarded + anonymous summary of bus choices</figcaption></figure>
+  </div>
+  <div class="feat" style="margin-top:24px">
+   <div class="txt">
+    <h3>Coordinator’s routine tasks</h3>
+    <ul>
+     <li><b>Edit content in place:</b> schedule items (pencil icon), packing list (“Edit” / Manage Packing Master), bus info & spreadsheet (Preparation → Bus).</li>
+     <li><b>English content:</b> after changing the schedule or an announcement, update its English text in Admin Studio → Bahasa / English.</li>
+     <li><b>Live Members:</b> remove members who should not have access — their session is revoked immediately.</li>
+     <li><b>Activity log:</b> delete a single log entry or clear them all.</li>
+     <li><b>Bus Boarding:</b> monitor live; after a test run press “Clear boarding check”.</li>
+    </ul>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-admin-access.jpg" alt="PIN and access"></div></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="offline">
+ <div class="wrap">
+  <span class="k">Part 5</span>
+  <h2>Offline mode & saving to your calendar</h2>
+  <div class="feat ph-side" style="border-top:0">
+   <div class="txt">
+    <h3>Install the app on your home screen</h3>
+    <ul>
+     <li><b>Android (Chrome):</b> tap “Install app” on the Home card.</li>
+     <li><b>iPhone (Safari):</b> tap <b>Share</b> → <b>Add to Home Screen</b>.</li>
+    </ul>
+    <p>Once the app has been opened with a signal, the schedule, hymns, handouts you have opened, and My Bus stay available without a signal. If a green <b>“New version available”</b> bar appears, tap <b>Reload</b>.</p>
+    <div class="tip"><b>Still needs a signal:</b> submitting FTTI Interest, the bus boarding check (but ticks are queued), and searching for your name in the bus list.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-install-iphone.jpg" alt="Install app card on iPhone"></div></figure>
+  </div>
+  <div class="feat rev">
+   <div class="txt">
+    <h3>Save the schedule to your phone’s calendar</h3>
+    <ol>
+     <li>In Schedule, tap <b>Save to Calendar</b> (all days / selected day), or the <b>Calendar</b> button on a single item.</li>
+     <li>Choose a reminder: none / 10 / 15 / 30 minutes / 1 hour. Bus items always get a reminder at least 1 hour before.</li>
+     <li><b>Download .ics</b> → open the file. iPhone: “Add All”. Android: use the <b>Google Calendar</b> button on each item, or open the .ics with Samsung Calendar.</li>
+    </ol>
+    <p>If the committee changes the schedule, save it again — in most calendar apps the same items are updated, not duplicated.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-kalender-modal.jpg" alt="Save to calendar window"></div></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band navy" id="privasi">
+ <div class="wrap">
+  <span class="k">Security & privacy</span>
+  <h2>Personal data stays where it belongs</h2>
+  <div class="priv">
+   <div><h3>Saved on your phone only</h3><p>Packing list ticks, schedule notes, ID Card, e-card photo, your personal schedule status, your language choice.</p></div>
+   <div><h3>Private on the server</h3><p>FTTI Interest data, youth shepherding log, activity log & online members, bus boarding check, participants’ bus choices (without names).</p></div>
+   <div><h3>Never sent</h3><p>Phone numbers from the bus spreadsheet. The server only sends name, hall and bus.</p></div>
+   <div><h3>Secure PINs</h3><p>PINs are stored as hashes on the server. Repeated wrong PINs temporarily block further sign-in attempts.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="faq">
+ <div class="wrap">
+  <span class="k">FAQ</span>
+  <h2>If something goes wrong</h2>
+  <div style="margin-top:20px;max-width:900px">
+   <details><summary>Switching the app to English (ID / EN)</summary><p>Tap the <b>ID / EN</b> switch at the top right of the app — it is also on the sign-in screen. Your choice is saved on each device. The Coordinator can edit the English content (schedule, announcements, messages, etc.) in Admin Studio → <b>Bahasa / English</b>. Hymn lyrics stay in Indonesian (as they are sung) unless the Coordinator adds official English lyrics. This guide is also available in <a href="/panduan" hreflang="id" lang="id">Bahasa Indonesia</a>.</p></details>
+   <details><summary>I see “Role PIN was changed by the Coordinator. Please sign in again.”</summary><p>The Coordinator has just changed your role’s PIN, so your old session was signed out automatically. Ask the Coordinator for the new PIN and sign in again.</p></details>
+   <details><summary>“Role … has not been activated”</summary><p>That role is still locked. The Coordinator needs to set its PIN in Admin Studio → PIN & Access.</p></details>
+   <details><summary>My name is not found in My Bus</summary><p>Try just your first name or another spelling. If it is still not there, your name has not been added to the bus assignment spreadsheet yet — contact your local bus PIC.</p></details>
+   <details><summary>I changed phone / browser and my personal data is gone</summary><p>Checklists, notes and the ID Card are saved per device. Fill them in again on the new phone; shared data (schedule, hymns, materials) appears again after you sign in.</p></details>
+   <details><summary>The status in the header is not “Live”</summary><p>“Syncing” means the app checks for updates regularly; “Offline” means there is no signal — the latest data is still shown. Tap the status icon to open the Sync Center and refresh.</p></details>
+   <details><summary>The bus boarding check shows “queued”</summary><p>The tick has not been sent yet because the signal dropped. Keep the app open; as soon as the signal is back, the queue is sent automatically and the “queued” label disappears.</p></details>
+   <details><summary>How to sign out</summary><p>Tap the sign-out arrow icon at the top right of the header. For bus PICs, the passenger list is also removed from the phone when you sign out.</p></details>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span>SPPN 2026 Command Center • <a href="/?lang=en">Back to the app</a> • <a href="/panduan" hreflang="id" lang="id">Bahasa Indonesia</a></span>
+  <span>Screenshots use fictional sample data and show the Indonesian interface.</span>
+ </div>
+</footer>
+
+<dialog id="zoom"><button type="button" id="zx" aria-label="Close image">✕</button><img id="zi" alt=""></dialog>
+
+</body>
+</html>

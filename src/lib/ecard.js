@@ -1,6 +1,7 @@
 // E-Card "Kartu Minat Persembahan Pelatihan Sepenuh Waktu" — digambar di <canvas>
 // sepenuhnya di perangkat (foto tidak pernah dikirim ke server).
 // Palet mengikuti handout SPPN 2026: navy, oranye, krem.
+import { L, tr } from './i18n.js';
 
 export const EDUCATION_LABELS = {
   smp: 'SMP',
@@ -60,15 +61,15 @@ export function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Gambar tidak dapat dibaca.'));
+    img.onerror = () => reject(new Error(L('Gambar tidak dapat dibaca.', 'The image cannot be read.')));
     img.src = src;
   });
 }
 
 // Potong tengah rasio 3:4 & perkecil → JPEG ringan (±60–120 KB) untuk disimpan lokal
 export async function prepareFormalPhoto(file, outW = 600, outH = 800) {
-  if (!file || !/^image\//.test(file.type)) throw new Error('Pilih file gambar (JPG/PNG).');
-  if (file.size > 15 * 1024 * 1024) throw new Error('Ukuran foto maksimal 15 MB.');
+  if (!file || !/^image\//.test(file.type)) throw new Error(L('Pilih file gambar (JPG/PNG).', 'Choose an image file (JPG/PNG).'));
+  if (file.size > 15 * 1024 * 1024) throw new Error(L('Ukuran foto maksimal 15 MB.', 'Maximum photo size is 15 MB.'));
   const url = URL.createObjectURL(file);
   try {
     const img = await loadImage(url);
@@ -100,10 +101,10 @@ export async function prepareFormalPhoto(file, outW = 600, outH = 800) {
 }
 
 export async function renderEcard(canvas, { item, photo, form }) {
-  const title = form?.cardTitle || 'KARTU MINAT PERSEMBAHAN';
-  const subtitle = form?.cardSubtitle || 'Pelatihan Sepenuh Waktu Indonesia';
-  const footer = form?.cardFooter || 'Saksi-Saksi Kristus yang Setia';
-  const coTitle = form?.co?.title || 'Consecrated Ones';
+  const title = tr(form?.cardTitle || 'KARTU MINAT PERSEMBAHAN');
+  const subtitle = tr(form?.cardSubtitle || 'Pelatihan Sepenuh Waktu Indonesia');
+  const footer = tr(form?.cardFooter || 'Saksi-Saksi Kristus yang Setia');
+  const coTitle = tr(form?.co?.title || 'Consecrated Ones');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
@@ -194,14 +195,14 @@ export async function renderEcard(canvas, { item, photo, form }) {
   ctx.fillText(ellipsize(ctx, nameText, W - 120), W / 2, 880);
   ctx.fillStyle = ORANGE;
   ctx.font = `800 38px ${FONT}`;
-  const genderLbl = item.gender === 'saudari' ? 'Saudari' : 'Saudara';
-  ctx.fillText(ellipsize(ctx, `${genderLbl} • Lokal ${item.local}`, W - 120), W / 2, 938);
+  const genderLbl = item.gender === 'saudari' ? L('Saudari', 'Sister') : L('Saudara', 'Brother');
+  ctx.fillText(ellipsize(ctx, L(`${genderLbl} • Lokal ${item.local}`, `${genderLbl} • Local church: ${item.local}`), W - 120), W / 2, 938);
 
   // Kotak info
   const boxes = [
-    ['TAHUN MENDAFTAR', String(item.regYear)],
-    ['TAHUN MASUK PELATIHAN', String(item.trainingYear)],
-    ['JENJANG', item.educationLabel || EDUCATION_LABELS[item.education] || '-']
+    [L('TAHUN MENDAFTAR', 'YEAR REGISTERED'), String(item.regYear)],
+    [L('TAHUN MASUK PELATIHAN', 'TRAINING START YEAR'), String(item.trainingYear)],
+    [L('JENJANG', 'LEVEL'), tr(item.educationLabel || EDUCATION_LABELS[item.education] || '-')]
   ];
   const bw = 304;
   const gap = 24;
@@ -226,7 +227,7 @@ export async function renderEcard(canvas, { item, photo, form }) {
   // Lencana Consecrated Ones
   if (item.joinCO) {
     ctx.font = `800 30px ${FONT}`;
-    const label = ellipsize(ctx, `★ Calon Anggota ${coTitle}`, W - 180);
+    const label = ellipsize(ctx, L(`★ Calon Anggota ${coTitle}`, `★ Prospective member of ${coTitle}`), W - 180);
     const tw = ctx.measureText(label).width + 56;
     ctx.fillStyle = ORANGE;
     roundRect(ctx, (W - tw) / 2, 1162, tw, 54, 27);
@@ -253,7 +254,7 @@ export async function renderEcard(canvas, { item, photo, form }) {
 }
 
 export function canvasToBlob(canvas, type = 'image/png') {
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Gagal membuat gambar.'))), type));
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(L('Gagal membuat gambar.', 'Failed to create the image.')))), type));
 }
 
 export function ecardFileName(item) {

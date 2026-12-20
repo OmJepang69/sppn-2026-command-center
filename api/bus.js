@@ -10,6 +10,7 @@
 // Absensi & pilihan disimpan di node PRIVAT (tidak dapat dibaca klien).
 import crypto from 'node:crypto';
 import { allowMethods, send, requireSession, readJsonBody, fbGet, fbPatch, fbPut, STATE_PATH, PRIVATE_PATH, clientIp, canBusCheck, anonKey } from './_lib/core.js';
+import { msg, errMsg } from './_lib/i18n.js';
 import { DEFAULT_BUS_SHEETS, sheetCsvUrl, parseCsv, parsePesertaSheet, parseRekapSheet, searchPeserta } from '../shared/bus.js';
 
 const TTL_MS = 5 * 60_000; // data disegarkan dari spreadsheet tiap 5 menit
@@ -37,11 +38,15 @@ async function fetchCsv(url) {
   const t = setTimeout(() => ctrl.abort(), 9000);
   try {
     const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow', headers: { Accept: 'text/csv' } });
-    if (!res.ok) throw new Error(`Spreadsheet HTTP ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(`Spreadsheet HTTP ${res.status}`), { en: `Spreadsheet HTTP ${res.status}` });
     const type = res.headers.get('content-type') || '';
-    if (!/csv|text\/plain/i.test(type)) throw new Error('Spreadsheet tidak dapat dibaca (pastikan akses "Siapa saja yang memiliki link").');
+    if (!/csv|text\/plain/i.test(type)) {
+      throw Object.assign(new Error('Spreadsheet tidak dapat dibaca (pastikan akses "Siapa saja yang memiliki link").'), {
+        en: 'The spreadsheet cannot be read (make sure access is set to "Anyone with the link").'
+      });
+    }
     const text = await res.text();
-    if (text.length > MAX_BYTES) throw new Error('Spreadsheet terlalu besar.');
+    if (text.length > MAX_BYTES) throw Object.assign(new Error('Spreadsheet terlalu besar.'), { en: 'The spreadsheet is too large.' });
     return parseCsv(text);
   } finally {
     clearTimeout(t);
@@ -111,7 +116,7 @@ async function loadData() {
       try {
         const [p, r] = await Promise.all([fetchCsv(src.peserta), fetchCsv(src.rekap)]);
         const peserta = parsePesertaSheet(p);
-        if (!peserta.length) throw new Error('Daftar peserta bus tidak ditemukan di spreadsheet.');
+        if (!peserta.length) throw Object.assign(new Error('Daftar peserta bus tidak ditemukan di spreadsheet.'), { en: 'The bus participant list was not found in the spreadsheet.' });
         cache = { at: Date.now(), src: key, peserta, rekap: parseRekapSheet(r), ...buildRoster(peserta) };
         return cache;
       } catch (err) {
@@ -141,9 +146,9 @@ export default async function handler(req, res) {
 
       // Pilihan bus peserta — disimpan anonim (kunci HMAC, tanpa nama) untuk rekap jumlah
       if (action === 'group') {
-        if (limited(`g:${session.mk}`, 10, 60_000) || limited(`gip:${ip}`, 60, 60_000)) return send(res, 429, { error: 'Terlalu sering. Tunggu sebentar.' });
+        if (limited(`g:${session.mk}`, 10, 60_000) || limited(`gip:${ip}`, 60, 60_000)) return send(res, 429, { error: msg(req, 'Terlalu sering. Tunggu sebentar.', 'Too many requests. Please wait a moment.') });
         const g = String(body.group || '');
-        if (g && !GROUPS.includes(g)) return send(res, 400, { error: 'Pilihan bus tidak dikenal.' });
+        if (g && !GROUPS.includes(g)) return send(res, 400, { error: msg(req, 'Pilihan bus tidak dikenal.', 'Unknown bus choice.') });
         const key = anonKey(`busgroup:${session.mk}`);
         if (g) {
           const existing = await fbGet(`${GROUP_PATH}/${key}`);
@@ -156,38 +161,38 @@ export default async function handler(req, res) {
         return send(res, 200, { ok: true });
       }
 
-      if (!canBusCheck(session.r)) return send(res, 403, { error: 'Absensi bus khusus PIC Bus & Koordinator.' });
-      if (limited(`pic:${session.mk}`, 240, 60_000)) return send(res, 429, { error: 'Terlalu banyak perubahan. Tunggu sebentar.' });
+      if (!canBusCheck(session.r)) return send(res, 403, { error: msg(req, 'Absensi bus khusus PIC Bus & Koordinator.', 'Bus boarding check is only for the Bus PIC & Coordinator.') });
+      if (limited(`pic:${session.mk}`, 240, 60_000)) return send(res, 429, { error: msg(req, 'Terlalu banyak perubahan. Tunggu sebentar.', 'Too many changes. Please wait a moment.') });
       const leg = String(body.leg || '');
-      if (!LEGS.includes(leg)) return send(res, 400, { error: 'Perjalanan harus berangkat/pulang.' });
+      if (!LEGS.includes(leg)) return send(res, 400, { error: msg(req, 'Perjalanan harus berangkat/pulang.', 'Trip must be departure/return.') });
 
       if (action === 'reset') {
-        if (session.r !== 'koordinator') return send(res, 403, { error: 'Hanya Koordinator yang dapat mengosongkan absensi.' });
+        if (session.r !== 'koordinator') return send(res, 403, { error: msg(req, 'Hanya Koordinator yang dapat mengosongkan absensi.', 'Only the Coordinator can clear the boarding check.') });
         await fbPut(`${CHECK_PATH}/${leg}`, null);
         return send(res, 200, { ok: true, checks: await readChecks() });
       }
       if (action === 'check') {
         const id = String(body.id || '');
-        if (!/^[a-f0-9]{12}(-\d{1,3})?$/.test(id)) return send(res, 400, { error: 'ID penumpang tidak valid.' });
+        if (!/^[a-f0-9]{12}(-\d{1,3})?$/.test(id)) return send(res, 400, { error: msg(req, 'ID penumpang tidak valid.', 'Invalid passenger ID.') });
         const data = await loadData();
-        if (!data.ids.has(id)) return send(res, 404, { error: 'Penumpang tidak ada di daftar bus terbaru. Muat ulang daftar.' });
+        if (!data.ids.has(id)) return send(res, 404, { error: msg(req, 'Penumpang tidak ada di daftar bus terbaru. Muat ulang daftar.', 'This passenger is not on the latest bus list. Reload the list.') });
         const rec = body.value ? { at: Date.now(), by: String(session.n || '').slice(0, 60) } : null;
         await fbPatch(`${CHECK_PATH}/${leg}`, { [id]: rec });
         return send(res, 200, { ok: true, id, leg, rec });
       }
-      return send(res, 400, { error: 'Aksi tidak dikenal.' });
+      return send(res, 400, { error: msg(req, 'Aksi tidak dikenal.', 'Unknown action.') });
     }
 
     const url = new URL(req.url, 'http://x');
     if (url.searchParams.get('roster')) {
-      if (!canBusCheck(session.r)) return send(res, 403, { error: 'Daftar penumpang khusus PIC Bus & Koordinator.' });
-      if (limited(`pic:${session.mk}`, 240, 60_000)) return send(res, 429, { error: 'Terlalu sering memuat. Tunggu sebentar.' });
+      if (!canBusCheck(session.r)) return send(res, 403, { error: msg(req, 'Daftar penumpang khusus PIC Bus & Koordinator.', 'The passenger list is only for the Bus PIC & Coordinator.') });
+      if (limited(`pic:${session.mk}`, 240, 60_000)) return send(res, 429, { error: msg(req, 'Terlalu sering memuat. Tunggu sebentar.', 'Loading too often. Please wait a moment.') });
       const [data, checks, groups] = await Promise.all([loadData(), readChecks(), readGroupCounts()]);
       return send(res, 200, { buses: data.rekap, roster: data.roster, checks, groups, at: data.at, stale: Boolean(data.stale), now: Date.now() });
     }
 
     if (limited(`mk:${session.mk}`, 30, 60_000) || limited(`ip:${ip}`, 120, 60_000)) {
-      return send(res, 429, { error: 'Terlalu banyak pencarian. Tunggu sebentar.' });
+      return send(res, 429, { error: msg(req, 'Terlalu banyak pencarian. Tunggu sebentar.', 'Too many searches. Please wait a moment.') });
     }
     const q = String(url.searchParams.get('q') || '').slice(0, 80);
     const data = await loadData();
@@ -195,7 +200,12 @@ export default async function handler(req, res) {
     if (q) body.matches = searchPeserta(data.peserta, q, 6);
     return send(res, 200, body);
   } catch (err) {
-    if (err?.status && err.status < 500) return send(res, err.status, { error: err.message });
-    return send(res, 502, { error: err?.message?.startsWith('Spreadsheet') || err?.message?.startsWith('Daftar') ? err.message : 'Data bus belum dapat dimuat. Coba lagi nanti.' });
+    if (err?.status && err.status < 500) return send(res, err.status, { error: errMsg(req, err) });
+    return send(res, 502, {
+      error:
+        err?.message?.startsWith('Spreadsheet') || err?.message?.startsWith('Daftar')
+          ? errMsg(req, err)
+          : msg(req, 'Data bus belum dapat dimuat. Coba lagi nanti.', 'Bus data cannot be loaded yet. Please try again later.')
+    });
   }
 }

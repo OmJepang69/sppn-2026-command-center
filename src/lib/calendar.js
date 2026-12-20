@@ -1,6 +1,7 @@
 // Ekspor jadwal ke kalender HP: berkas .ics (iPhone/Apple Calendar, Samsung Calendar, Outlook,
 // impor Google Calendar di komputer) dan tautan "Tambah ke Google Calendar" per agenda.
 import { agendaWindow } from './audience.js';
+import { L, tr } from './i18n.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -56,13 +57,13 @@ export function eventTimes(item, days) {
 }
 
 function plainDetail(item) {
-  return String(item.detail || '')
+  return String(tr(item.detail) || '')
     .replace(/\*\*|__/g, '')
     .trim();
 }
 
 export function eventLocation(item, location) {
-  if (item.busOnly && item.busLeg === 'depart') return 'Titik kumpul bus rombongan Jakarta (lihat menu Bus Saya)';
+  if (item.busOnly && item.busLeg === 'depart') return L('Titik kumpul bus rombongan Jakarta (lihat menu Bus Saya)', 'Jakarta group bus meeting point (see the My Bus menu)');
   return [location?.name, location?.address].filter(Boolean).join(', ');
 }
 
@@ -83,20 +84,20 @@ export function buildIcs(items, { days = [], location = null, calName = 'SPPN 20
     const t = eventTimes(item, days);
     if (!t) continue;
     count += 1;
-    const desc = [plainDetail(item), appUrl ? `Jadwal lengkap: ${appUrl}` : ''].filter(Boolean).join('\n\n');
+    const desc = [plainDetail(item), appUrl ? L(`Jadwal lengkap: ${appUrl}`, `Full schedule: ${appUrl}`) : ''].filter(Boolean).join('\n\n');
     lines.push('BEGIN:VEVENT', `UID:${String(item.id).replace(/[^A-Za-z0-9_-]/g, '')}@sppn2026`, `DTSTAMP:${now}`);
     if (t.allDay) {
       lines.push(`DTSTART;VALUE=DATE:${icsDateWib(t.start)}`, `DTEND;VALUE=DATE:${icsDateWib(t.start + 24 * 3600_000)}`);
     } else {
       lines.push(`DTSTART:${icsUtc(t.start)}`, `DTEND:${icsUtc(t.end)}`);
     }
-    lines.push(`SUMMARY:${icsEscape(`${item.title} — SPPN 2026`)}`);
+    lines.push(`SUMMARY:${icsEscape(`${tr(item.title)} — SPPN 2026`)}`);
     if (desc) lines.push(`DESCRIPTION:${icsEscape(desc)}`);
     const loc = eventLocation(item, location);
     if (loc) lines.push(`LOCATION:${icsEscape(loc)}`);
     const mins = reminderMin > 0 ? (isBus(item) ? Math.max(60, reminderMin) : reminderMin) : 0;
     if (mins && !t.allDay) {
-      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(item.title)}`, `TRIGGER:-PT${mins}M`, 'END:VALARM');
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEscape(tr(item.title))}`, `TRIGGER:-PT${mins}M`, 'END:VALARM');
     }
     lines.push('END:VEVENT');
   }
@@ -111,9 +112,9 @@ export function googleCalendarUrl(item, { days = [], location = null, appUrl = '
   const dates = t.allDay ? `${icsDateWib(t.start)}/${icsDateWib(t.start + 24 * 3600_000)}` : `${icsUtc(t.start)}/${icsUtc(t.end)}`;
   const p = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `${item.title} — SPPN 2026`,
+    text: `${tr(item.title)} — SPPN 2026`,
     dates,
-    details: [plainDetail(item), appUrl ? `Jadwal lengkap: ${appUrl}` : ''].filter(Boolean).join('\n\n'),
+    details: [plainDetail(item), appUrl ? L(`Jadwal lengkap: ${appUrl}`, `Full schedule: ${appUrl}`) : ''].filter(Boolean).join('\n\n'),
     location: eventLocation(item, location),
     ctz: 'Asia/Jakarta'
   });

@@ -13,6 +13,7 @@ import RichText from '../components/RichText.jsx';
 import { BERITA_DATA } from '../data/berita.js';
 import { cx, formatTimer, uid, moveItem, relativeTime, downloadFile } from '../lib/utils.js';
 import { buildIcs, googleCalendarUrl, eventTimes } from '../lib/calendar.js';
+import { L, tr } from '../lib/i18n.js';
 
 // ============================================================================
 // JADWAL HARIAN (status & catatan = pribadi; isi agenda = dikelola Koordinator)
@@ -28,13 +29,13 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
     <Modal
       open={open}
       onClose={onClose}
-      title={initial?.title ? 'Edit Agenda' : 'Tambah Agenda Baru'}
+      title={initial?.title ? L('Edit Agenda', 'Edit Item') : L('Tambah Agenda Baru', 'Add New Item')}
       icon={CalendarDays}
       gradient="from-sky-400 to-indigo-600"
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>
-            Batal
+            {L('Batal', 'Cancel')}
           </Btn>
           <Btn
             onClick={() => {
@@ -42,32 +43,32 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
               onSave({ ...draft, title: draft.title.trim(), time: draft.time.trim() });
             }}
           >
-            Simpan Agenda
+            {L('Simpan Agenda', 'Save Item')}
           </Btn>
         </>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Hari">
+        <Field label={L('Hari', 'Day')}>
           <Select value={draft.day} onChange={(e) => set('day', e.target.value)}>
             {days.map((d) => (
               <option key={d.id} value={d.id}>
-                {d.label} ({d.sub})
+                {tr(d.label)} ({tr(d.sub)})
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Waktu">
-          <TextInput value={draft.time} placeholder="cth: 19.00–20.00" onChange={(e) => set('time', e.target.value)} />
+        <Field label={L('Waktu', 'Time')}>
+          <TextInput value={draft.time} placeholder={L('cth: 19.00–20.00', 'e.g. 19.00–20.00')} onChange={(e) => set('time', e.target.value)} />
         </Field>
-        <Field label="Judul Agenda" className="sm:col-span-2">
+        <Field label={L('Judul Agenda', 'Item Title')} className="sm:col-span-2">
           <TextInput value={draft.title} onChange={(e) => set('title', e.target.value)} />
         </Field>
-        <Field label="Ditampilkan untuk" className="sm:col-span-2">
+        <Field label={L('Ditampilkan untuk', 'Shown to')} className="sm:col-span-2">
           <Select value={draft.audience || 'all'} onChange={(e) => set('audience', e.target.value)}>
             {Object.entries(AUDIENCE_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
-                {v}
+                {tr(v)}
               </option>
             ))}
           </Select>
@@ -75,30 +76,30 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
         <div className="sm:col-span-2">
           <BusOnlyToggle id="agenda-busonly" checked={draft.busOnly} onChange={(v) => set('busOnly', v)} leg={draft.busLeg} onLeg={(v) => set('busLeg', v)} />
         </div>
-        <Field label="Kategori">
+        <Field label={L('Kategori', 'Category')}>
           <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
             {Object.entries(SCHEDULE_CATEGORIES).map(([k, v]) => (
               <option key={k} value={k}>
-                {v.label}
+                {tr(v.label)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Tautkan Berita">
+        <Field label={L('Tautkan Berita', 'Link a Message')}>
           <Select value={draft.linkedBerita || ''} onChange={(e) => set('linkedBerita', Number(e.target.value) || null)}>
-            <option value="">— Tidak ada —</option>
+            <option value="">{L('— Tidak ada —', '— None —')}</option>
             {BERITA_DATA.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.title}
+                {tr(b.title)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Detail / Keterangan" className="sm:col-span-2">
+        <Field label={L('Detail / Keterangan', 'Details / Notes')} className="sm:col-span-2">
           <TextArea rows={3} value={draft.detail} onChange={(e) => set('detail', e.target.value)} />
         </Field>
         <div className="sm:col-span-2">
-          <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">Tautkan PPT Kidung</div>
+          <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">{L('Tautkan PPT Kidung', 'Link Hymn Slides')}</div>
           <div className="flex flex-wrap gap-2">
             {hymns.map((h) => (
               <button
@@ -125,11 +126,11 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
 // SIMPAN KE KALENDER HP (.ics + Google Calendar) — dengan pengingat
 // ============================================================================
 const REMINDERS = [
-  [0, 'Tanpa pengingat'],
-  [10, '10 menit sebelumnya'],
-  [15, '15 menit sebelumnya'],
-  [30, '30 menit sebelumnya'],
-  [60, '1 jam sebelumnya']
+  [0, 'Tanpa pengingat', 'No reminder'],
+  [10, '10 menit sebelumnya', '10 minutes before'],
+  [15, '15 menit sebelumnya', '15 minutes before'],
+  [30, '30 menit sebelumnya', '30 minutes before'],
+  [60, '1 jam sebelumnya', '1 hour before']
 ];
 
 function CalendarModal({ req, onClose, days, location, toast }) {
@@ -143,25 +144,25 @@ function CalendarModal({ req, onClose, days, location, toast }) {
   const appUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/flow` : '';
   const download = () => {
     const { ics, count } = buildIcs(items, { days, location, reminderMin: reminder, appUrl });
-    if (!count) return toast('Tidak ada agenda bertanggal untuk disimpan.');
-    const name = req.single ? `sppn2026-${String(req.single.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.ics` : 'jadwal-sppn-2026.ics';
+    if (!count) return toast(L('Tidak ada agenda bertanggal untuk disimpan.', 'There are no dated items to save.'));
+    const name = req.single ? `sppn2026-${String(req.single.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.ics` : L('jadwal-sppn-2026.ics', 'sppn-2026-schedule.ics');
     downloadFile(name, ics, 'text/calendar;charset=utf-8');
-    toast(`${count} agenda disiapkan. Buka berkasnya untuk menambahkan ke kalender.`);
+    toast(L(`${count} agenda disiapkan. Buka berkasnya untuk menambahkan ke kalender.`, `${count} items prepared. Open the file to add them to your calendar.`));
   };
   const gUrl = req.single ? googleCalendarUrl(req.single, { days, location, appUrl }) : '';
   return (
-    <Modal open onClose={onClose} title="Simpan ke Kalender HP" icon={CalendarPlus} gradient="from-sky-400 to-blue-600">
+    <Modal open onClose={onClose} title={L('Simpan ke Kalender HP', 'Save to Phone Calendar')} icon={CalendarPlus} gradient="from-sky-400 to-blue-600">
       <div className="space-y-4">
         {req.single ? (
           <Inset className="p-3.5">
             <div className="font-mono text-sm font-extrabold text-slate-700 dark:text-slate-200">{req.single.time}</div>
-            <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">{req.single.title}</div>
+            <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">{tr(req.single.title)}</div>
           </Inset>
         ) : (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Agenda yang disimpan">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={L('Agenda yang disimpan', 'Items to save')}>
             {[
-              ['all', `Semua hari (${req.allItems.length})`],
-              ['day', `Hari terpilih (${req.dayItems.length})`]
+              ['all', L(`Semua hari (${req.allItems.length})`, `All days (${req.allItems.length})`)],
+              ['day', L(`Hari terpilih (${req.dayItems.length})`, `Selected day (${req.dayItems.length})`)]
             ].map(([k, lbl]) => (
               <button
                 key={k}
@@ -176,18 +177,18 @@ function CalendarModal({ req, onClose, days, location, toast }) {
             ))}
           </div>
         )}
-        <Field label="Pengingat" hint="Agenda bus otomatis diingatkan minimal 1 jam sebelumnya.">
+        <Field label={L('Pengingat', 'Reminder')} hint={L('Agenda bus otomatis diingatkan minimal 1 jam sebelumnya.', 'Bus items are automatically reminded at least 1 hour before.')}>
           <Select value={reminder} onChange={(e) => setReminder(Number(e.target.value))}>
-            {REMINDERS.map(([v, l]) => (
+            {REMINDERS.map(([v, l, en]) => (
               <option key={v} value={v}>
-                {l}
+                {L(l, en)}
               </option>
             ))}
           </Select>
         </Field>
         <div className="flex flex-wrap gap-2">
           <Btn icon={Download} onClick={download} disabled={!items.length}>
-            Unduh .ics ({items.length} agenda)
+            {L(`Unduh .ics (${items.length} agenda)`, `Download .ics (${items.length} items)`)}
           </Btn>
           {gUrl && (
             <a
@@ -202,17 +203,17 @@ function CalendarModal({ req, onClose, days, location, toast }) {
         </div>
         <ul className="space-y-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           <li>
-            <b>iPhone:</b> ketuk “Unduh .ics” → “Tambahkan Semua” ke Kalender.
+            <b>iPhone:</b> {L('ketuk “Unduh .ics” → “Tambahkan Semua” ke Kalender.', 'tap “Download .ics” → “Add All” to Calendar.')}
           </li>
           <li>
-            <b>Android:</b> {req.single ? 'pakai tombol “Google Calendar”' : 'buka tombol “Kalender” di tiap agenda untuk Google Calendar'}, atau buka berkas .ics dengan aplikasi kalender HP
-            (mis. Samsung Calendar).
+            <b>Android:</b> {req.single ? L('pakai tombol “Google Calendar”', 'use the “Google Calendar” button') : L('buka tombol “Kalender” di tiap agenda untuk Google Calendar', 'use the “Calendar” button on each item for Google Calendar')}
+            {L(', atau buka berkas .ics dengan aplikasi kalender HP (mis. Samsung Calendar).', ', or open the .ics file with your phone’s calendar app (e.g. Samsung Calendar).')}
           </li>
           <li>
-            <b>Komputer:</b> impor berkas .ics di Google Calendar / Outlook.
+            <b>{L('Komputer:', 'Computer:')}</b> {L('impor berkas .ics di Google Calendar / Outlook.', 'import the .ics file into Google Calendar / Outlook.')}
           </li>
         </ul>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Bila jadwal diubah panitia, simpan ulang — agenda yang sama akan diperbarui (tidak dobel) di kebanyakan aplikasi kalender.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{L('Bila jadwal diubah panitia, simpan ulang — agenda yang sama akan diperbarui (tidak dobel) di kebanyakan aplikasi kalender.', 'If the committee changes the schedule, save again — the same items will be updated (not duplicated) in most calendar apps.')}</p>
       </div>
     </Modal>
   );
@@ -258,11 +259,11 @@ export function ScheduleView() {
     store.commit('schedule', next, `${exists ? 'Mengubah' : 'Menambah'} agenda: ${item.time} ${item.title}`);
     setSelectedDay(item.day);
     setEditing(null);
-    toast('Agenda tersimpan & tersinkron ke seluruh tim.');
+    toast(L('Agenda tersimpan & tersinkron ke seluruh tim.', 'Item saved & synced to the whole team.'));
   };
 
   const removeAgenda = (item) => {
-    if (!window.confirm(`Hapus agenda "${item.title}"?`)) return;
+    if (!window.confirm(L(`Hapus agenda "${item.title}"?`, `Delete item "${tr(item.title)}"?`))) return;
     store.commit('schedule', shared.schedule.filter((s) => s.id !== item.id), `Menghapus agenda: ${item.title}`);
   };
 
@@ -280,10 +281,10 @@ export function ScheduleView() {
     <div className="space-y-4">
       {!isPeserta && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-2 pl-3">
-          <span className="text-sm font-bold text-slate-600 dark:text-slate-300">Tampilan:</span>
+          <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{L('Tampilan:', 'View:')}</span>
           {[
-            ['team', 'Versi Tim Pelayanan'],
-            ['peserta', 'Lihat versi Peserta']
+            ['team', L('Versi Tim Pelayanan', 'Serving team version')],
+            ['peserta', L('Lihat versi Peserta', 'View participant version')]
           ].map(([k, lbl]) => (
             <button
               key={k}
@@ -293,7 +294,7 @@ export function ScheduleView() {
               {lbl}
             </button>
           ))}
-          {view === 'peserta' && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Persis seperti yang dilihat peserta umum.</span>}
+          {view === 'peserta' && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{L('Persis seperti yang dilihat peserta umum.', 'Exactly what general participants see.')}</span>}
         </div>
       )}
       <div className={cx('grid grid-cols-2 gap-2.5', days.length >= 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3')}>
@@ -308,10 +309,10 @@ export function ScheduleView() {
               onClick={() => setSelectedDay(d.id)}
               className={cx('p-4 text-left transition', active ? 'ring-4 ring-indigo-500/40' : 'hover:-translate-y-0.5')}
             >
-              <div className="text-base font-extrabold text-slate-900 dark:text-white">{d.label}</div>
-              <div className="text-sm text-slate-500 dark:text-slate-400">{d.sub}</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-white">{tr(d.label)}</div>
+              <div className="text-sm text-slate-500 dark:text-slate-400">{tr(d.sub)}</div>
               <div className="mt-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                {done}/{items.length} selesai
+                {done}/{items.length} {L('selesai', 'done')}
               </div>
             </Glass>
           );
@@ -329,13 +330,13 @@ export function ScheduleView() {
                 filter === f ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-white/5 dark:text-slate-300'
               )}
             >
-              {f === 'all' ? 'Semua' : SCHEDULE_CATEGORIES[f].label}
+              {f === 'all' ? L('Semua', 'All') : tr(SCHEDULE_CATEGORIES[f].label)}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
         <Btn variant="ghost" icon={CalendarPlus} onClick={() => setCalReq({ allItems: viewSchedule, dayItems: list })}>
-          Simpan ke Kalender
+          {L('Simpan ke Kalender', 'Save to Calendar')}
         </Btn>
         {canEdit && (
           <Btn
@@ -344,14 +345,14 @@ export function ScheduleView() {
               setEditing({ id: uid('ag'), day: selectedDay, time: '', title: '', category: 'general', detail: '', linkedBerita: null, linkedHymns: [], audience: 'all' })
             }
           >
-            Tambah Agenda
+            {L('Tambah Agenda', 'Add Item')}
           </Btn>
         )}
         </div>
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
-        {list.length === 0 && <EmptyState>Belum ada agenda pada hari/kategori ini.</EmptyState>}
+        {list.length === 0 && <EmptyState>{L('Belum ada agenda pada hari/kategori ini.', 'No items for this day/category yet.')}</EmptyState>}
         {list.map((item) => {
           const st = personal.scheduleStatus[item.id] || 'todo';
           const meta = SCHEDULE_CATEGORIES[item.category] || SCHEDULE_CATEGORIES.general;
@@ -359,7 +360,7 @@ export function ScheduleView() {
           return (
             <Glass key={item.id} className={cx('p-4 sm:p-5', st === 'active' && 'ring-4 ring-amber-400/50', st === 'done' && 'opacity-75')}>
               <div className="flex items-start gap-3">
-                <button onClick={() => cycle(item.id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition hover:bg-slate-500/10" title="Ubah status: Belum → Berjalan → Selesai">
+                <button onClick={() => cycle(item.id)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl transition hover:bg-slate-500/10" title={L('Ubah status: Belum → Berjalan → Selesai', 'Change status: Not yet → In progress → Done')}>
                   {st === 'done' ? (
                     <CheckCircle2 className="h-7 w-7 text-emerald-500" />
                   ) : st === 'active' ? (
@@ -371,22 +372,22 @@ export function ScheduleView() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded-lg bg-slate-900/5 px-2 py-0.5 font-mono text-sm font-extrabold text-slate-800 dark:bg-white/10 dark:text-slate-100">{item.time}</span>
-                    <Pill className={meta.cls}>{meta.label}</Pill>
-                    {st === 'active' && <Pill className="bg-amber-500 text-white">BERJALAN</Pill>}
-                    {!isPeserta && item.audience === 'team' && <Pill className="bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
-                    {!isPeserta && item.audience === 'peserta' && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Versi Peserta</Pill>}
+                    <Pill className={meta.cls}>{tr(meta.label)}</Pill>
+                    {st === 'active' && <Pill className="bg-amber-500 text-white">{L('BERJALAN', 'IN PROGRESS')}</Pill>}
+                    {!isPeserta && item.audience === 'team' && <Pill className="bg-violet-500/15 text-violet-700 dark:text-violet-300">{L('Khusus Tim', 'Team only')}</Pill>}
+                    {!isPeserta && item.audience === 'peserta' && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{L('Versi Peserta', 'Participant version')}</Pill>}
                     {item.busOnly && <BusOnlyBadge leg={item.busLeg} />}
                   </div>
-                  <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{item.title}</h3>
+                  <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{tr(item.title)}</h3>
                   {item.detail && (
                     <p className="mt-1 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
-                      <RichText text={item.detail} />
+                      <RichText text={tr(item.detail)} />
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {item.linkedBerita && (
                       <Btn size="sm" variant="ghost" icon={BookOpen} onClick={() => openBerita(item.linkedBerita)}>
-                        Berita {item.linkedBerita}
+                        {L('Berita', 'Message')} {item.linkedBerita}
                       </Btn>
                     )}
                     {item.linkedHymns.map((hid) => {
@@ -403,10 +404,10 @@ export function ScheduleView() {
                       </Btn>
                     )}
                     <Btn size="sm" variant="ghost" icon={MessageSquare} onClick={() => setNoteOpen(noteOpen === item.id ? null : item.id)}>
-                      {note ? 'Catatan ✓' : 'Catatan'}
+                      {note ? L('Catatan ✓', 'Notes ✓') : L('Catatan', 'Notes')}
                     </Btn>
-                    <Btn size="sm" variant="ghost" icon={CalendarPlus} onClick={() => setCalReq({ single: item })} aria-label={`Simpan ${item.title} ke kalender`}>
-                      Kalender
+                    <Btn size="sm" variant="ghost" icon={CalendarPlus} onClick={() => setCalReq({ single: item })} aria-label={L(`Simpan ${item.title} ke kalender`, `Save ${tr(item.title)} to calendar`)}>
+                      {L('Kalender', 'Calendar')}
                     </Btn>
                   </div>
                   {noteOpen === item.id && (
@@ -414,17 +415,17 @@ export function ScheduleView() {
                       className="mt-3"
                       rows={2}
                       value={note}
-                      placeholder="Catatan pribadi untuk agenda ini..."
+                      placeholder={L('Catatan pribadi untuk agenda ini...', 'Personal notes for this item...')}
                       onChange={(e) => update('scheduleNotes', (m) => ({ ...m, [item.id]: e.target.value }))}
                     />
                   )}
                 </div>
                 {canEdit && (
                   <div className="flex shrink-0 flex-col gap-1">
-                    <IconBtn icon={Pencil} label="Edit agenda" tone="plain" className="h-9 w-9" onClick={() => setEditing(item)} />
-                    <IconBtn icon={ArrowUp} label="Naikkan" tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, -1)} />
-                    <IconBtn icon={ArrowDown} label="Turunkan" tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, 1)} />
-                    <IconBtn icon={Trash2} label="Hapus agenda" tone="danger" className="h-9 w-9" onClick={() => removeAgenda(item)} />
+                    <IconBtn icon={Pencil} label={L('Edit agenda', 'Edit item')} tone="plain" className="h-9 w-9" onClick={() => setEditing(item)} />
+                    <IconBtn icon={ArrowUp} label={L('Naikkan', 'Move up')} tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, -1)} />
+                    <IconBtn icon={ArrowDown} label={L('Turunkan', 'Move down')} tone="plain" className="h-9 w-9" onClick={() => moveAgenda(item, 1)} />
+                    <IconBtn icon={Trash2} label={L('Hapus agenda', 'Delete item')} tone="danger" className="h-9 w-9" onClick={() => removeAgenda(item)} />
                   </div>
                 )}
               </div>
@@ -455,39 +456,39 @@ export function TimerView() {
       <div className={cx('bg-gradient-to-br p-6 text-white sm:p-8', phase.accent)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Pill className="bg-white/20 text-sm text-white">
-            {phase.title} ({phase.minutes} Menit)
+            {tr(phase.title)} ({phase.minutes} {L('Menit', 'Minutes')})
           </Pill>
           <div className="flex items-center gap-2">
             <Pill className="bg-black/20 text-sm text-white">{personal.profile.sportHallTeam}</Pill>
-            <button onClick={() => setSoundEnabled(!soundEnabled)} className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30" aria-label="Bunyi bel ganti fase">
+            <button onClick={() => setSoundEnabled(!soundEnabled)} className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 hover:bg-white/30" aria-label={L('Bunyi bel ganti fase', 'Phase change bell')}>
               {soundEnabled ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
             </button>
           </div>
         </div>
         <div className="my-8 text-center">
           <div className="font-mono text-7xl font-black tabular-nums tracking-tight sm:text-8xl lg:text-9xl">{formatTimer(timeLeft)}</div>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-white/90 sm:text-lg">{phase.desc}</p>
+          <p className="mx-auto mt-4 max-w-2xl text-base text-white/90 sm:text-lg">{tr(phase.desc)}</p>
         </div>
         <div className="h-3 w-full overflow-hidden rounded-full bg-black/25">
           <div className="h-full rounded-full bg-white transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <button disabled={phaseIndex === 0} onClick={() => jumpTo(phaseIndex - 1)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 disabled:opacity-40" aria-label="Fase sebelumnya">
+          <button disabled={phaseIndex === 0} onClick={() => jumpTo(phaseIndex - 1)} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 disabled:opacity-40" aria-label={L('Fase sebelumnya', 'Previous phase')}>
             <SkipBack className="h-6 w-6" />
           </button>
           <button onClick={() => setRunning(!running)} className="inline-flex min-h-14 min-w-[190px] items-center justify-center gap-2 rounded-2xl bg-white px-7 text-lg font-black text-slate-900 shadow-xl transition hover:scale-105">
             {running ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6" />}
-            {running ? 'Jeda Timer' : 'Mulai Timer'}
+            {running ? L('Jeda Timer', 'Pause Timer') : L('Mulai Timer', 'Start Timer')}
           </button>
           <button
             disabled={phaseIndex === GROUP_STUDY_PHASES.length - 1}
             onClick={() => jumpTo(phaseIndex + 1)}
             className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/20 disabled:opacity-40"
-            aria-label="Fase berikutnya"
+            aria-label={L('Fase berikutnya', 'Next phase')}
           >
             <SkipForward className="h-6 w-6" />
           </button>
-          <button onClick={reset} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-black/25 hover:bg-black/40" aria-label="Reset 45 menit">
+          <button onClick={reset} className="flex h-14 w-14 items-center justify-center rounded-2xl bg-black/25 hover:bg-black/40" aria-label={L('Reset 45 menit', 'Reset 45 minutes')}>
             <RotateCcw className="h-6 w-6" />
           </button>
         </div>
@@ -504,26 +505,26 @@ export function TimerView() {
               )}
             >
               <div className="flex items-center justify-between">
-                <span className={cx('rounded-lg px-2 py-0.5 text-xs font-extrabold', p.pill)}>{p.minutes} MENIT</span>
+                <span className={cx('rounded-lg px-2 py-0.5 text-xs font-extrabold', p.pill)}>{p.minutes} {L('MENIT', 'MIN')}</span>
                 {idx < phaseIndex && <CheckCircle2 className="h-5 w-5 text-emerald-500" />}
               </div>
-              <div className="mt-2 text-[15px] font-extrabold text-slate-900 dark:text-white">{p.title}</div>
+              <div className="mt-2 text-[15px] font-extrabold text-slate-900 dark:text-white">{tr(p.title)}</div>
             </button>
           ))}
         </div>
         <Inset className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div>
-            <div className="text-base font-extrabold text-slate-900 dark:text-white">Kalkulator Waktu Bicara Fase 3 (10' Outline)</div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">Bagi adil waktu membicarakan outline sesuai jumlah anggota.</div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white">{L("Kalkulator Waktu Bicara Fase 3 (10' Outline)", "Phase 3 Speaking Time Calculator (10' Outline)")}</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">{L('Bagi adil waktu membicarakan outline sesuai jumlah anggota.', 'Share the outline discussion time fairly by number of members.')}</div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <IconBtn icon={Minus} label="Kurangi anggota" onClick={() => setMemberCount(Math.max(2, memberCount - 1))} />
-              <span className="min-w-[84px] text-center text-base font-extrabold text-slate-900 dark:text-white">{memberCount} Orang</span>
-              <IconBtn icon={Plus} label="Tambah anggota" onClick={() => setMemberCount(Math.min(20, memberCount + 1))} />
+              <IconBtn icon={Minus} label={L('Kurangi anggota', 'Fewer members')} onClick={() => setMemberCount(Math.max(2, memberCount - 1))} />
+              <span className="min-w-[84px] text-center text-base font-extrabold text-slate-900 dark:text-white">{memberCount} {L('Orang', 'People')}</span>
+              <IconBtn icon={Plus} label={L('Tambah anggota', 'More members')} onClick={() => setMemberCount(Math.min(20, memberCount + 1))} />
             </div>
             <Pill className="bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2 text-sm text-slate-950">
-              ± {Math.floor(perMember / 60)}m {perMember % 60}d / org
+              {L(`± ${Math.floor(perMember / 60)}m ${perMember % 60}d / org`, `± ${Math.floor(perMember / 60)}m ${perMember % 60}s / person`)}
             </Pill>
           </div>
         </Inset>
@@ -546,28 +547,28 @@ export function RoomView() {
 
   const nights = useMemo(
     () => [
-      { key: 'day24', title: 'Kamis, 24 Desember (Malam 1)' },
-      { key: 'day25', title: 'Jumat, 25 Desember (Malam 2)' }
+      { key: 'day24', title: 'Kamis, 24 Desember (Malam 1)', en: 'Thursday, 24 December (Night 1)' },
+      { key: 'day25', title: 'Jumat, 25 Desember (Malam 2)', en: 'Friday, 25 December (Night 2)' }
     ],
     []
   );
   const items = [
-    { field: 'pendampinganMakan', label: 'Pendampingan saat makan (peka terhadap pemuda / semester akhir)' },
-    { field: 'penuntutan', label: '21.30–22.30 Penuntutan (sharing pengalaman & sukacita pelatihan)' },
-    { field: 'doaMalam', label: 'Doa Malam Kamar bersama' }
+    { field: 'pendampinganMakan', label: 'Pendampingan saat makan (peka terhadap pemuda / semester akhir)', en: 'Accompany youth at meals (be sensitive to young people / final-semester students)' },
+    { field: 'penuntutan', label: '21.30–22.30 Penuntutan (sharing pengalaman & sukacita pelatihan)', en: '21.30–22.30 Shepherding (sharing experiences & the joy of the training)' },
+    { field: 'doaMalam', label: 'Doa Malam Kamar bersama', en: 'Evening prayer together in the room' }
   ];
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Glass className="p-5 sm:p-6">
-        <CardHeader icon={BedDouble} gradient="from-violet-400 to-purple-600" title="Checklist Kamar & Makan" subtitle="Doa malam, pendampingan makan, dan Penuntutan 21.30–22.30." />
+        <CardHeader icon={BedDouble} gradient="from-violet-400 to-purple-600" title={L('Checklist Kamar & Makan', 'Room & Meals Checklist')} subtitle={L('Doa malam, pendampingan makan, dan Penuntutan 21.30–22.30.', 'Evening prayer, accompanying at meals, and Shepherding 21.30–22.30.')} />
         <div className="mt-4 space-y-3">
           {nights.map((d) => (
             <Inset key={d.key} className="p-3">
-              <div className="mb-1 px-2 text-sm font-extrabold uppercase tracking-wider text-violet-600 dark:text-violet-300">{d.title}</div>
+              <div className="mb-1 px-2 text-sm font-extrabold uppercase tracking-wider text-violet-600 dark:text-violet-300">{L(d.title, d.en)}</div>
               {items.map((it) => (
                 <CheckRow key={it.field} checked={Boolean(personal.roomCare[d.key]?.[it.field])} onToggle={() => update(`roomCare.${d.key}.${it.field}`, (v) => !v)}>
-                  {it.label}
+                  {L(it.label, it.en)}
                 </CheckRow>
               ))}
             </Inset>
@@ -579,13 +580,13 @@ export function RoomView() {
         <CardHeader
           icon={HeartHandshake}
           gradient="from-pink-500 to-rose-600"
-          title="Log Pendampingan Pemuda (Tim)"
-          subtitle="Dibagikan ke tim untuk tindak lanjut & doa bersama."
-          right={store.logsStatus === 'error' ? <IconBtn icon={RotateCcw} label="Muat ulang log" onClick={() => store.refreshLogs()} /> : null}
+          title={L('Log Pendampingan Pemuda (Tim)', 'Youth Shepherding Log (Team)')}
+          subtitle={L('Dibagikan ke tim untuk tindak lanjut & doa bersama.', 'Shared with the team for follow-up & praying together.')}
+          right={store.logsStatus === 'error' ? <IconBtn icon={RotateCcw} label={L('Muat ulang log', 'Reload log')} onClick={() => store.refreshLogs()} /> : null}
         />
         <div className="mt-3 flex items-start gap-2 rounded-2xl bg-emerald-500/10 px-3.5 py-2.5 text-sm leading-snug text-emerald-800 dark:text-emerald-200">
           <Lock className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Privat: hanya dapat dibaca tim pelayanan yang login. Nama pemuda tidak ikut tercatat di log aktivitas.</span>
+          <span>{L('Privat: hanya dapat dibaca tim pelayanan yang login. Nama pemuda tidak ikut tercatat di log aktivitas.', 'Private: only signed-in serving team members can read this. Youth names are not recorded in the activity log.')}</span>
         </div>
         <form
           className="mt-4 space-y-2.5"
@@ -596,32 +597,32 @@ export function RoomView() {
             store.commitLog(id, { name: name.trim().slice(0, 80), info: info.trim().slice(0, 200) || 'Pemuda / Semester Akhir' }, 'Menambah log pendampingan pemuda');
             setName('');
             setInfo('');
-            toast('Log pendampingan dibagikan ke tim.');
+            toast(L('Log pendampingan dibagikan ke tim.', 'Shepherding log shared with the team.'));
           }}
         >
           <div className="grid gap-2.5 sm:grid-cols-2">
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama pemuda..." />
-            <TextInput value={info} onChange={(e) => setInfo(e.target.value)} placeholder="Lokalitas / Sem. Akhir / Beban..." />
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Nama pemuda...', 'Young person’s name...')} />
+            <TextInput value={info} onChange={(e) => setInfo(e.target.value)} placeholder={L('Lokalitas / Sem. Akhir / Beban...', 'Locality / Final semester / Burden...')} />
           </div>
           <Btn type="submit" className="w-full" icon={Plus}>
-            Tambah ke Log Pendampingan
+            {L('Tambah ke Log Pendampingan', 'Add to Shepherding Log')}
           </Btn>
         </form>
         <div className="mt-4 max-h-[420px] space-y-2 overflow-y-auto pr-1">
-          {logs.length === 0 && (store.logsStatus === 'loading' || store.logsStatus === 'idle') && <EmptyState>Memuat log pendampingan...</EmptyState>}
-          {logs.length === 0 && store.logsStatus === 'error' && <EmptyState>Gagal memuat log. Periksa koneksi lalu tekan tombol muat ulang.</EmptyState>}
-          {logs.length === 0 && store.logsStatus === 'ok' && <EmptyState>Belum ada catatan. Catat saat makan bersama atau di FTT Corner!</EmptyState>}
+          {logs.length === 0 && (store.logsStatus === 'loading' || store.logsStatus === 'idle') && <EmptyState>{L('Memuat log pendampingan...', 'Loading shepherding log...')}</EmptyState>}
+          {logs.length === 0 && store.logsStatus === 'error' && <EmptyState>{L('Gagal memuat log. Periksa koneksi lalu tekan tombol muat ulang.', 'Could not load the log. Check your connection, then press the reload button.')}</EmptyState>}
+          {logs.length === 0 && store.logsStatus === 'ok' && <EmptyState>{L('Belum ada catatan. Catat saat makan bersama atau di FTT Corner!', 'No entries yet. Add one during meals or at the FTT Corner!')}</EmptyState>}
           {logs.map((l) => (
             <Inset key={l.id} className="flex items-center justify-between gap-2 p-3">
               <div className="min-w-0">
                 <div className="text-[15px] font-bold text-slate-900 dark:text-white">{l.name}</div>
-                <div className="text-sm text-slate-500 dark:text-slate-400">{l.info}</div>
+                <div className="text-sm text-slate-500 dark:text-slate-400">{tr(l.info)}</div>
                 <div className="mt-0.5 text-xs text-slate-400">
-                  oleh {l.by || '—'} • {relativeTime(l.at)}
+                  {L('oleh', 'by')} {l.by || '—'} • {relativeTime(l.at)}
                 </div>
               </div>
               {(isAdmin || l.byKey === myKey) && (
-                <IconBtn icon={Trash2} label="Hapus log" tone="danger" onClick={() => store.commitLog(l.id, null, 'Menghapus log pendampingan pemuda')} />
+                <IconBtn icon={Trash2} label={L('Hapus log', 'Delete log')} tone="danger" onClick={() => store.commitLog(l.id, null, 'Menghapus log pendampingan pemuda')} />
               )}
             </Inset>
           ))}

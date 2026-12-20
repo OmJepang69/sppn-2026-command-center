@@ -9,6 +9,7 @@ import { PPT_THEMES } from '../data/defaults.js';
 import { BERITA_DATA } from '../data/berita.js';
 import { buildStandalonePptHtml } from '../lib/pptExport.js';
 import { cx, downloadFile, copyToClipboard } from '../lib/utils.js';
+import { L, tr } from '../lib/i18n.js';
 
 // ---------------- Editor slide kidung ----------------
 function toRaw(hymn) {
@@ -48,13 +49,13 @@ function HymnEditor({ open, onClose, hymn, onSave }) {
       open={open}
       onClose={onClose}
       size="lg"
-      title={draft.id ? 'Edit Slide PPT Kidung' : 'Tambah Deck PPT Kidung'}
+      title={draft.id ? L('Edit Slide PPT Kidung', 'Edit Hymn Slides') : L('Tambah Deck PPT Kidung', 'Add Hymn Slide Deck')}
       icon={Presentation}
       gradient="from-indigo-500 to-violet-600"
       footer={
         <>
           <Btn variant="ghost" onClick={onClose}>
-            Batal
+            {L('Batal', 'Cancel')}
           </Btn>
           <Btn
             onClick={() => {
@@ -71,34 +72,38 @@ function HymnEditor({ open, onClose, hymn, onSave }) {
               });
             }}
           >
-            Simpan Slide
+            {L('Simpan Slide', 'Save Slides')}
           </Btn>
         </>
       }
     >
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Kode (mis. S. 603)">
+        <Field label={L('Kode (mis. S. 603)', 'Code (e.g. S. 603)')}>
           <TextInput value={draft.code} onChange={(e) => set('code', e.target.value)} />
         </Field>
-        <Field label="Judul Kidung">
+        <Field label={L('Judul Kidung', 'Hymn Title')}>
           <TextInput value={draft.title} onChange={(e) => set('title', e.target.value)} />
         </Field>
-        <Field label="Nada / Birama">
+        <Field label={L('Nada / Birama', 'Key / Time signature')}>
           <TextInput value={draft.keySig} onChange={(e) => set('keySig', e.target.value)} />
         </Field>
-        <Field label="Kategori">
+        <Field label={L('Kategori', 'Category')}>
           <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
             {['Wajib FTTI', 'Banner Song', 'Berita 1', 'Berita 2', 'Berita 3', 'Berita 4', 'Berita 5', 'Tambahan'].map((c) => (
               <option key={c} value={c}>
-                {c}
+                {tr(c)}
               </option>
             ))}
           </Select>
         </Field>
-        <Field label="Catatan (tampil di slide judul)" className="sm:col-span-2">
+        <Field label={L('Catatan (tampil di slide judul)', 'Note (shown on the title slide)')} className="sm:col-span-2">
           <TextInput value={draft.note} onChange={(e) => set('note', e.target.value)} />
         </Field>
-        <Field label="Isi Slide" hint="Pisahkan setiap slide dengan 1 baris kosong. Tulis [Bait 1 *] untuk menandai bait Wajib/Koor." className="sm:col-span-2">
+        <Field
+          label={L('Isi Slide', 'Slide Content')}
+          hint={L('Pisahkan setiap slide dengan 1 baris kosong. Tulis [Bait 1 *] untuk menandai bait Wajib/Koor.', 'Separate each slide with 1 empty line. Write [Bait 1 *] to mark a Required/Chorus verse.')}
+          className="sm:col-span-2"
+        >
           <TextArea rows={14} className="font-mono text-sm" value={draft.raw} onChange={(e) => set('raw', e.target.value)} />
         </Field>
       </div>
@@ -171,20 +176,20 @@ export function PptView() {
     store.commit('hymnsPpt', exists ? hymns.map((x) => (x.id === h.id ? h : x)) : [h, ...hymns], `Memperbarui deck PPT: ${h.code} — ${h.title}`);
     setHymnSel({ id: h.id, fullscreen: false });
     setEditor({ open: false, hymn: null });
-    toast(`Slide "${h.title}" tersimpan & tersinkron.`);
+    toast(L(`Slide "${h.title}" tersimpan & tersinkron.`, `Slides "${tr(h.title)}" saved & synced.`));
   };
 
   const deleteHymn = () => {
-    if (!window.confirm(`Hapus deck "${activeHymn.title}"?`)) return;
+    if (!window.confirm(L(`Hapus deck "${activeHymn.title}"?`, `Delete deck "${tr(activeHymn.title)}"?`))) return;
     store.commit('hymnsPpt', hymns.filter((x) => x.id !== activeHymn.id), `Menghapus deck PPT: ${activeHymn.title}`);
     setHymnSel({ id: hymns.find((x) => x.id !== activeHymn.id)?.id, fullscreen: false });
   };
 
   const download = (onlyCurrent) => {
     const list = onlyCurrent ? [activeHymn] : hymns;
-    const name = onlyCurrent ? `PPT-${activeHymn.code.replace(/[^\w-]+/g, '')}-${activeHymn.title.slice(0, 24).replace(/[^\w-]+/g, '_')}.html` : 'PPT-Semua-Kidung.html';
-    downloadFile(name, buildStandalonePptHtml(list, `${shared.event.appName} — ${shared.event.title}`), 'text/html;charset=utf-8');
-    toast('File PPT offline (.html) siap dibuka di laptop proyektor!');
+    const name = onlyCurrent ? `PPT-${activeHymn.code.replace(/[^\w-]+/g, '')}-${activeHymn.title.slice(0, 24).replace(/[^\w-]+/g, '_')}.html` : L('PPT-Semua-Kidung.html', 'PPT-All-Hymns.html');
+    downloadFile(name, buildStandalonePptHtml(list, `${shared.event.appName} — ${tr(shared.event.title)}`), 'text/html;charset=utf-8');
+    toast(L('File PPT offline (.html) siap dibuka di laptop proyektor!', 'Offline slide file (.html) is ready to open on the projector laptop!'));
   };
 
   const stage = (fs) => (
@@ -207,10 +212,10 @@ export function PptView() {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className={cx('inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-extrabold', t.badge)}>
-          <Music className="h-4 w-4" /> {activeHymn.code} • {activeHymn.keySig} {slide ? `• ${slide.label}` : '• JUDUL'}
+          <Music className="h-4 w-4" /> {activeHymn.code} • {activeHymn.keySig} {slide ? `• ${tr(slide.label)}` : L('• JUDUL', '• TITLE')}
         </span>
         <div className="flex items-center gap-2">
-          {slide?.highlight && <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-black uppercase text-slate-950">★ Wajib / Koor</span>}
+          {slide?.highlight && <span className="rounded-full bg-amber-400 px-3 py-1 text-xs font-black uppercase text-slate-950">{L('★ Wajib / Koor', '★ Required / Chorus')}</span>}
           <button
             onClick={() => {
               setMemorize((v) => !v);
@@ -219,9 +224,9 @@ export function PptView() {
             className={cx('inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-sm font-bold backdrop-blur', memorize ? 'bg-amber-400 text-slate-950' : 'bg-white/15 text-white hover:bg-white/25')}
           >
             {memorize ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-            <span className="hidden sm:inline">{memorize ? 'Latihan Aktif' : 'Latih Hafal'}</span>
+            <span className="hidden sm:inline">{memorize ? L('Latihan Aktif', 'Practice On') : L('Latih Hafal', 'Practice Memorizing')}</span>
           </button>
-          <button onClick={() => setFullscreen(!fs)} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label={fs ? 'Keluar layar penuh' : 'Layar penuh'}>
+          <button onClick={() => setFullscreen(!fs)} className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label={fs ? L('Keluar layar penuh', 'Exit full screen') : L('Layar penuh', 'Full screen')}>
             {fs ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
           </button>
         </div>
@@ -230,18 +235,18 @@ export function PptView() {
         {slideIndex === 0 ? (
           <div className="max-w-4xl space-y-3">
             <div className={cx('text-sm font-extrabold uppercase tracking-[0.2em]', t.sub)}>
-              {shared.event.appName} • {shared.event.title}
+              {shared.event.appName} • {tr(shared.event.title)}
             </div>
             <h2 className={cx('text-4xl font-black tracking-tight sm:text-6xl', t.text)}>
-              {activeHymn.code} — {activeHymn.title}
+              {activeHymn.code} — {tr(activeHymn.title)}
             </h2>
-            <p className={cx('text-base opacity-85 sm:text-xl', t.text)}>{activeHymn.note}</p>
-            <div className={cx('pt-2 text-sm opacity-70', t.text)}>Geser layar atau tekan → untuk masuk ke bait pertama</div>
+            <p className={cx('text-base opacity-85 sm:text-xl', t.text)}>{tr(activeHymn.note)}</p>
+            <div className={cx('pt-2 text-sm opacity-70', t.text)}>{L('Geser layar atau tekan → untuk masuk ke bait pertama', 'Swipe or press → to go to the first verse')}</div>
           </div>
         ) : (
           <div className="max-w-5xl space-y-3">
-            <pre className={cx('whitespace-pre-wrap font-sans font-bold leading-relaxed tracking-tight', fontCls, t.text)}>{masked(slide.text)}</pre>
-            {memorize && <div className={cx('text-sm font-semibold', t.sub)}>{revealed ? 'Ketuk lagi untuk menyamarkan' : 'Ketuk lirik untuk mengintip'}</div>}
+            <pre className={cx('whitespace-pre-wrap font-sans font-bold leading-relaxed tracking-tight', fontCls, t.text)}>{masked(tr(slide.text))}</pre>
+            {memorize && <div className={cx('text-sm font-semibold', t.sub)}>{revealed ? L('Ketuk lagi untuk menyamarkan', 'Tap again to hide') : L('Ketuk lirik untuk mengintip', 'Tap the lyrics to peek')}</div>}
           </div>
         )}
       </div>
@@ -266,21 +271,21 @@ export function PptView() {
       {fullscreen && stage(true)}
       <Glass className="p-4 sm:p-5 lg:col-span-4 2xl:col-span-3">
         <CardHeader
-          title="Daftar Deck Kidung"
-          subtitle={`${hymns.length} deck`}
+          title={L('Daftar Deck Kidung', 'Hymn Decks')}
+          subtitle={L(`${hymns.length} deck`, `${hymns.length} decks`)}
           right={
             canEdit && (
               <Btn size="sm" icon={Plus} onClick={() => setEditor({ open: true, hymn: null })}>
-                Baru
+                {L('Baru', 'New')}
               </Btn>
             )
           }
         />
         <div className="mt-3 grid grid-cols-3 gap-1.5">
           {[
-            ['all', 'Semua'],
+            ['all', L('Semua', 'All')],
             ['ftti', 'FTTI'],
-            ['sesi', 'Sesi 1–5']
+            ['sesi', L('Sesi 1–5', 'Sessions 1–5')]
           ].map(([id, lbl]) => (
             <button
               key={id}
@@ -307,9 +312,9 @@ export function PptView() {
                   <span className={cx('text-xs font-black uppercase', sel ? 'text-amber-200' : 'text-indigo-600 dark:text-indigo-300')}>
                     {h.code} • {h.keySig}
                   </span>
-                  <span className={cx('text-xs', sel ? 'text-indigo-100' : 'text-slate-400')}>{h.slides.length + 1} slide</span>
+                  <span className={cx('text-xs', sel ? 'text-indigo-100' : 'text-slate-400')}>{L(`${h.slides.length + 1} slide`, `${h.slides.length + 1} slides`)}</span>
                 </div>
-                <div className={cx('mt-0.5 text-[15px] font-extrabold', sel ? 'text-white' : 'text-slate-900 dark:text-white')}>{h.title}</div>
+                <div className={cx('mt-0.5 text-[15px] font-extrabold', sel ? 'text-white' : 'text-slate-900 dark:text-white')}>{tr(h.title)}</div>
               </button>
             );
           })}
@@ -337,21 +342,21 @@ export function PptView() {
                   Edit
                 </Btn>
                 <Btn size="sm" variant="ghost" icon={Trash2} onClick={deleteHymn}>
-                  Hapus
+                  {L('Hapus', 'Delete')}
                 </Btn>
               </>
             )}
             <Btn size="sm" variant="success" icon={Download} onClick={() => download(true)}>
-              Unduh Ini
+              {L('Unduh Ini', 'Download This')}
             </Btn>
             <Btn size="sm" icon={Layers} onClick={() => download(false)}>
-              Semua PPT
+              {L('Semua PPT', 'All Slides')}
             </Btn>
           </div>
         </Glass>
         {!fullscreen && stage(false)}
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {[{ label: 'Judul', highlight: false }, ...activeHymn.slides].map((s, idx) => (
+          {[{ label: 'Judul', en: 'Title', highlight: false }, ...activeHymn.slides].map((s, idx) => (
             <button
               key={idx}
               onClick={() => {
@@ -366,7 +371,7 @@ export function PptView() {
               <div className="text-xs opacity-75">
                 Slide {idx + 1} {s.highlight ? '★' : ''}
               </div>
-              <div>{s.label}</div>
+              <div>{s.en ? L(s.label, s.en) : tr(s.label)}</div>
             </button>
           ))}
         </div>
@@ -379,13 +384,13 @@ export function PptView() {
 // ---------------- Handout digital (PDF resmi panitia) ----------------
 export const HANDOUT_URL = '/materi/handout-sppn-2026.pdf';
 const HANDOUT_PAGES = [
-  ['Tata Tertib & Jadwal', 3],
-  ['Berita 1', 6],
-  ['Berita 2', 8],
-  ['Berita 3', 11],
-  ['Berita 4', 14],
-  ['Berita 5', 17],
-  ['Kidung SPPN', 19]
+  ['Tata Tertib & Jadwal', 3, 'Rules & Schedule'],
+  ['Berita 1', 6, 'Message 1'],
+  ['Berita 2', 8, 'Message 2'],
+  ['Berita 3', 11, 'Message 3'],
+  ['Berita 4', 14, 'Message 4'],
+  ['Berita 5', 17, 'Message 5'],
+  ['Kidung SPPN', 19, 'SPPN Hymns']
 ];
 
 function HandoutCard({ beritaId }) {
@@ -398,8 +403,8 @@ function HandoutCard({ beritaId }) {
             <FileText className="h-6 w-6" />
           </span>
           <div className="min-w-0">
-            <div className="text-base font-extrabold text-slate-900 dark:text-white">Handout Digital SPPN 2026</div>
-            <div className="text-sm text-slate-500 dark:text-slate-400">"Saksi-Saksi Kristus yang Setia" • PDF 22 halaman • ±1 MB</div>
+            <div className="text-base font-extrabold text-slate-900 dark:text-white">{L('Handout Digital SPPN 2026', 'SPPN 2026 Digital Handout')}</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">{L('"Saksi-Saksi Kristus yang Setia" • PDF 22 halaman • ±1 MB', '"Faithful Witnesses of Christ" • 22-page PDF (Indonesian) • ±1 MB')}</div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -409,19 +414,19 @@ function HandoutCard({ beritaId }) {
             rel="noopener"
             className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-[#13235B] to-[#2a3f8f] px-4 text-[15px] font-bold text-white shadow-lg hover:brightness-110"
           >
-            <ExternalLink className="h-[18px] w-[18px]" /> {page ? `Buka Berita ${beritaId}` : 'Buka Handout'}
+            <ExternalLink className="h-[18px] w-[18px]" /> {page ? L(`Buka Berita ${beritaId}`, `Open Message ${beritaId}`) : L('Buka Handout', 'Open Handout')}
           </a>
           <a
             href={HANDOUT_URL}
             download="Handout-SPPN-2026-Saksi-Saksi-Kristus-yang-Setia.pdf"
             className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/60 px-4 text-[15px] font-bold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
           >
-            <Download className="h-[18px] w-[18px]" /> Unduh PDF
+            <Download className="h-[18px] w-[18px]" /> {L('Unduh PDF', 'Download PDF')}
           </a>
         </div>
       </div>
       <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
-        {HANDOUT_PAGES.map(([label, p]) => (
+        {HANDOUT_PAGES.map(([label, p, en]) => (
           <a
             key={label}
             href={`${HANDOUT_URL}#page=${p}`}
@@ -429,7 +434,7 @@ function HandoutCard({ beritaId }) {
             rel="noopener"
             className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-slate-500/10 px-3 text-sm font-bold text-slate-600 hover:bg-orange-500/15 hover:text-orange-700 dark:text-slate-300"
           >
-            {label} <span className="text-xs opacity-60">hlm {p}</span>
+            {L(label, en)} <span className="text-xs opacity-60">{L('hlm', 'p.')} {p}</span>
           </a>
         ))}
       </div>
@@ -456,7 +461,7 @@ export function BeritaView() {
               beritaSel === x.id ? 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-lg' : 'bg-white/70 text-slate-700 hover:bg-white dark:bg-white/5 dark:text-slate-200'
             )}
           >
-            Berita {x.id}
+            {L('Berita', 'Message')} {x.id}
           </button>
         ))}
       </div>
@@ -464,19 +469,19 @@ export function BeritaView() {
         <Glass className="p-5 sm:p-6 lg:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Kidung: {b.kidung}</Pill>
+              <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{L('Kidung:', 'Hymns:')} {b.kidung}</Pill>
               {b.linkedHymns.map((hid) => (
                 <Btn key={hid} size="sm" variant="ghost" icon={Presentation} onClick={() => openHymn(hid)}>
                   PPT
                 </Btn>
               ))}
             </div>
-            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{b.verses}</span>
+            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{tr(b.verses)}</span>
           </div>
-          <h2 className="mt-3 text-2xl font-black text-slate-900 dark:text-white">{b.title}</h2>
+          <h2 className="mt-3 text-2xl font-black text-slate-900 dark:text-white">{tr(b.title)}</h2>
           <div className="mt-4 rounded-2xl border-l-4 border-amber-500 bg-amber-500/10 p-4 text-[15px] leading-relaxed text-amber-950 dark:text-amber-100">
-            <div className="mb-1 text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-300">Ayat Kunci (Fase 1 Doa-Baca)</div>
-            {b.keyVerseText}
+            <div className="mb-1 text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-300">{L('Ayat Kunci (Fase 1 Doa-Baca)', 'Key Verse (Phase 1 Pray-Read)')}</div>
+            {tr(b.keyVerseText)}
           </div>
           <div className="mt-5 space-y-3">
             {b.outline.map((sec) => {
@@ -488,13 +493,13 @@ export function BeritaView() {
                     {checked ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-500" /> : <Circle className="mt-0.5 h-6 w-6 shrink-0 text-slate-400" />}
                     <span className={cx('text-base font-extrabold leading-snug text-slate-900 dark:text-white', checked && 'opacity-60')}>
                       <span className="mr-1.5 text-indigo-600 dark:text-indigo-300">{sec.roman}.</span>
-                      {sec.title}
+                      {tr(sec.title)}
                     </span>
                   </button>
                   {sec.points.length > 0 && (
                     <ul className="ml-9 mt-2 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
                       {sec.points.map((pt, i) => (
-                        <li key={i}>{pt}</li>
+                        <li key={i}>{tr(pt)}</li>
                       ))}
                     </ul>
                   )}
@@ -503,24 +508,30 @@ export function BeritaView() {
             })}
           </div>
           <div className="mt-5 rounded-2xl border border-emerald-300/60 bg-emerald-500/10 p-4 text-[15px] leading-relaxed text-emerald-950 dark:border-emerald-800 dark:text-emerald-100">
-            <strong className="uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Fokus Berita {b.id}: </strong>
-            {b.fokus}
+            <strong className="uppercase tracking-wider text-emerald-700 dark:text-emerald-300">{L(`Fokus Berita ${b.id}: `, `Message ${b.id} Focus: `)}</strong>
+            {tr(b.fokus)}
           </div>
         </Glass>
         <Glass className="flex flex-col p-5 sm:p-6 lg:col-span-4">
           <CardHeader
             icon={BookOpen}
             gradient="from-emerald-400 to-teal-600"
-            title={`Catatan Berita ${b.id}`}
-            subtitle="Untuk Fase 2 (Tukar Catatan 15')"
+            title={L(`Catatan Berita ${b.id}`, `Message ${b.id} Notes`)}
+            subtitle={L("Untuk Fase 2 (Tukar Catatan 15')", "For Phase 2 (Exchange Notes 15')")}
             right={
               <Btn
                 size="sm"
                 variant="ghost"
                 icon={Copy}
-                onClick={async () => toast((await copyToClipboard(`*Catatan ${b.title}*\n${note || '(belum diisi)'}`)) ? 'Catatan disalin!' : 'Tidak dapat menyalin.')}
+                onClick={async () =>
+                  toast(
+                    (await copyToClipboard(L(`*Catatan ${b.title}*\n${note || '(belum diisi)'}`, `*Notes ${tr(b.title)}*\n${note || '(not filled in yet)'}`)))
+                      ? L('Catatan disalin!', 'Notes copied!')
+                      : L('Tidak dapat menyalin.', 'Could not copy.')
+                  )
+                }
               >
-                Salin
+                {L('Salin', 'Copy')}
               </Btn>
             }
           />
@@ -529,10 +540,10 @@ export function BeritaView() {
             className="mt-4 flex-1"
             value={note}
             onChange={(e) => update('beritaNotes', (m) => ({ ...m, [b.id]: e.target.value }))}
-            placeholder={`Tulis poin menyentuh, ayat kunci, dan nikmat dari Berita ${b.id}...`}
+            placeholder={L(`Tulis poin menyentuh, ayat kunci, dan nikmat dari Berita ${b.id}...`, `Write the touching points, key verses, and what you enjoyed from Message ${b.id}...`)}
           />
           <Btn className="mt-3 w-full" icon={TimerIcon} onClick={() => go('flow', 'timer')}>
-            Buka Timer Group 45'
+            {L("Buka Timer Group 45'", "Open Group Timer 45'")}
           </Btn>
         </Glass>
       </div>

@@ -10,6 +10,7 @@ import { ROLE_LABELS } from '../../shared/permissions.js';
 import { prayerChecked } from '../../shared/forms.js';
 import ActivityFeed from '../components/ActivityFeed.jsx';
 import { countOnline } from './MembersView.jsx';
+import { L, tr } from '../lib/i18n.js';
 
 export function Countdown({ event, personal, update }) {
   const [now, setNow] = useState(Date.now());
@@ -28,21 +29,21 @@ export function Countdown({ event, personal, update }) {
   return (
     <div className="w-full rounded-3xl border border-white/25 bg-white/15 p-4 backdrop-blur-xl sm:w-auto sm:min-w-[300px]">
       <div className="flex items-center justify-between gap-2 text-sm font-bold text-white/90">
-        <span className="truncate">Menuju {current.label}</span>
+        <span className="truncate">{L(`Menuju ${current.label}`, `Countdown to ${tr(current.label)}`)}</span>
         {list.length > 1 && (
           <button onClick={cycle} className="min-h-9 shrink-0 rounded-xl bg-white/20 px-3 text-xs font-extrabold hover:bg-white/30">
-            Ganti ⇄
+            {L('Ganti ⇄', 'Switch ⇄')}
           </button>
         )}
       </div>
       {cd.passed ? (
-        <div className="mt-3 text-xl font-black text-emerald-200">Waktunya Berangkat / Berlangsung!</div>
+        <div className="mt-3 text-xl font-black text-emerald-200">{L('Waktunya Berangkat / Berlangsung!', "It's time to go / It's happening!")}</div>
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[
-            [cd.days, 'Hari'],
-            [cd.hours, 'Jam'],
-            [cd.mins, 'Menit']
+            [cd.days, L('Hari', 'Days')],
+            [cd.hours, L('Jam', 'Hours')],
+            [cd.mins, L('Menit', 'Mins')]
           ].map(([v, l]) => (
             <div key={l} className="rounded-2xl bg-white/15 py-2.5">
               <div className="text-3xl font-black tabular-nums text-white">{v}</div>
@@ -52,8 +53,12 @@ export function Countdown({ event, personal, update }) {
         </div>
       )}
       <div className="mt-2 text-xs font-semibold text-white/75">
-        {current.info}
-        {current.busOnly && ` • khusus rombongan bus Jakarta${current.busLeg === 'return' ? ' (pulang)' : current.busLeg === 'depart' ? ' (berangkat)' : ''}`}
+        {tr(current.info)}
+        {current.busOnly &&
+          L(
+            ` • khusus rombongan bus Jakarta${current.busLeg === 'return' ? ' (pulang)' : current.busLeg === 'depart' ? ' (berangkat)' : ''}`,
+            ` • Jakarta group bus only${current.busLeg === 'return' ? ' (return)' : current.busLeg === 'depart' ? ' (departure)' : ''}`
+          )}
       </div>
     </div>
   );
@@ -64,10 +69,10 @@ export default function HomeView() {
   const { event } = shared;
 
   const quick = [
-    { icon: Presentation, gradient: 'from-indigo-500 to-violet-600', title: 'PPT Kidung', sub: `${shared.hymnsPpt.length} deck siap tayang`, onClick: () => openHymn(shared.hymnsPpt[0]?.id) },
-    { icon: Timer, gradient: 'from-amber-400 to-orange-600', title: "Timer Group 45'", sub: "10' • 15' • 10' • 10' otomatis", onClick: () => go('flow', 'timer') },
-    { icon: Users, gradient: 'from-emerald-400 to-teal-600', title: 'Progres FTTI', sub: 'Choir, GT, Corner, Kamera, Kesaksian', badge: `${metrics.ministryPct}%`, onClick: () => go('ftti') },
-    { icon: Backpack, gradient: 'from-pink-500 to-rose-600', title: 'Cek Tas & Bus', sub: `${metrics.packedCount}/${metrics.totalPack} barang siap`, badge: `${metrics.packingPct}%`, onClick: () => go('prep', 'packing') }
+    { icon: Presentation, gradient: 'from-indigo-500 to-violet-600', title: L('PPT Kidung', 'Hymn PPT'), sub: L(`${shared.hymnsPpt.length} deck siap tayang`, `${shared.hymnsPpt.length} decks ready to show`), onClick: () => openHymn(shared.hymnsPpt[0]?.id) },
+    { icon: Timer, gradient: 'from-amber-400 to-orange-600', title: L("Timer Group 45'", "Group Timer 45'"), sub: L("10' • 15' • 10' • 10' otomatis", "10' • 15' • 10' • 10' automatic"), onClick: () => go('flow', 'timer') },
+    { icon: Users, gradient: 'from-emerald-400 to-teal-600', title: L('Progres FTTI', 'FTTI Progress'), sub: L('Choir, GT, Corner, Kamera, Kesaksian', 'Choir, GT, Corner, Camera, Testimony'), badge: `${metrics.ministryPct}%`, onClick: () => go('ftti') },
+    { icon: Backpack, gradient: 'from-pink-500 to-rose-600', title: L('Cek Tas & Bus', 'Bag & Bus Check'), sub: L(`${metrics.packedCount}/${metrics.totalPack} barang siap`, `${metrics.packedCount}/${metrics.totalPack} items ready`), badge: `${metrics.packingPct}%`, onClick: () => go('prep', 'packing') }
   ];
 
   const onlineCount = useMemo(() => countOnline(shared.presence), [shared.presence]);
@@ -87,15 +92,15 @@ export default function HomeView() {
               <Pill className="bg-white/20 text-white">
                 <Sparkles className="h-3.5 w-3.5" /> {event.appName}
               </Pill>
-              <Pill className="bg-emerald-300/25 text-emerald-50">Kesiapan Total: {metrics.overallReadiness}%</Pill>
+              <Pill className="bg-emerald-300/25 text-emerald-50">{L('Kesiapan Total:', 'Overall Readiness:')} {metrics.overallReadiness}%</Pill>
               {onlineCount > 0 && (
                 <button onClick={() => go('team')} className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-extrabold text-white transition hover:bg-white/25">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> {onlineCount} anggota online
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" /> {L(`${onlineCount} anggota online`, `${onlineCount} ${onlineCount === 1 ? 'member' : 'members'} online`)}
                 </button>
               )}
             </div>
-            <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl xl:text-5xl">{event.title}</h1>
-            <p className="text-base text-white/85 sm:text-lg">{event.subtitle}</p>
+            <h1 className="text-3xl font-black leading-tight tracking-tight sm:text-4xl xl:text-5xl">{tr(event.title)}</h1>
+            <p className="text-base text-white/85 sm:text-lg">{tr(event.subtitle)}</p>
           </div>
           <Countdown event={event} personal={personal} update={update} />
         </div>
@@ -103,7 +108,7 @@ export default function HomeView() {
           <div className="relative z-10 mt-6 flex items-start gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3.5 text-[15px] leading-relaxed backdrop-blur-md">
             <Flame className="mt-0.5 h-5 w-5 shrink-0 text-amber-200" />
             <span>
-              <strong>Visi Pelayanan:</strong> {event.heartNote}
+              <strong>{L('Visi Pelayanan:', 'Service Vision:')}</strong> {tr(event.heartNote)}
             </span>
           </div>
         )}
@@ -137,14 +142,14 @@ export default function HomeView() {
             <GradIcon icon={Clock} gradient="from-sky-400 to-indigo-600" size="lg" />
             <div className="min-w-0">
               <div className={cx('text-sm font-extrabold uppercase tracking-wider', theme.text)}>
-                {nextStatus === 'active' ? 'Sedang Berlangsung' : 'Agenda Selanjutnya'} • {next.time}
+                {nextStatus === 'active' ? L('Sedang Berlangsung', 'Happening Now') : L('Agenda Selanjutnya', 'Up Next')} • {next.time}
               </div>
-              <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-white">{next.title}</h2>
-              <p className="mt-1 text-[15px] leading-relaxed text-slate-500 dark:text-slate-400">{next.detail}</p>
+              <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-white">{tr(next.title)}</h2>
+              <p className="mt-1 text-[15px] leading-relaxed text-slate-500 dark:text-slate-400">{tr(next.detail)}</p>
             </div>
           </div>
           <Btn icon={ArrowRight} onClick={() => go('flow', 'schedule', { day: next.day })}>
-            Jadwal Lengkap
+            {L('Jadwal Lengkap', 'Full Schedule')}
           </Btn>
         </Glass>
       )}
@@ -159,11 +164,15 @@ export default function HomeView() {
         <CardHeader
           icon={Activity}
           gradient="from-emerald-400 to-cyan-600"
-          title="Pantauan Aktivitas Tim (Real-Time)"
-          subtitle={store.mode === 'secure' ? `Cloud aman • Ruang ${store.serverInfo?.room}` : 'Mode Lokal (perangkat ini)'}
+          title={L('Pantauan Aktivitas Tim (Real-Time)', 'Team Activity Monitor (Real-Time)')}
+          subtitle={
+            store.mode === 'secure'
+              ? L(`Cloud aman • Ruang ${store.serverInfo?.room}`, `Secure cloud • Room ${store.serverInfo?.room}`)
+              : L('Mode Lokal (perangkat ini)', 'Local mode (this device)')
+          }
           right={
             <Btn variant="soft" size="sm" icon={Radio} onClick={openSync}>
-              Pusat Sinkron
+              {L('Pusat Sinkron', 'Sync Center')}
             </Btn>
           }
         />
@@ -181,31 +190,34 @@ export function ProfileCard({ className = '' }) {
   const { event } = shared;
   return (
       <Glass className={cx('p-5 sm:p-6', className)}>
-        <CardHeader icon={Compass} gradient="from-indigo-500 to-blue-600" title="Kartu Identitas Peserta" subtitle="Tersimpan di perangkat ini saja" />
+        <CardHeader icon={Compass} gradient="from-indigo-500 to-blue-600" title={L('Kartu Identitas Peserta', 'Participant ID Card')} subtitle={L('Tersimpan di perangkat ini saja', 'Saved on this device only')} />
         <div className="mt-5 space-y-4">
-          <Field label="Nama Lengkap">
+          <Field label={L('Nama Lengkap', 'Full Name')}>
             <TextInput value={personal.profile.name} placeholder={store.session?.name} onChange={(e) => update('profile.name', e.target.value)} />
           </Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Field label="Tim Sport Hall">
+            <Field label={L('Tim Sport Hall', 'Sport Hall Team')}>
               <Select value={personal.profile.sportHallTeam} onChange={(e) => update('profile.sportHallTeam', e.target.value)}>
                 {event.sportHallTeams.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {tr(t)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="No. Kamar">
-              <TextInput placeholder="cth: 204" value={personal.profile.roomNumber} onChange={(e) => update('profile.roomNumber', e.target.value)} />
+            <Field label={L('No. Kamar', 'Room No.')}>
+              <TextInput placeholder={L('cth: 204', 'e.g. 204')} value={personal.profile.roomNumber} onChange={(e) => update('profile.roomNumber', e.target.value)} />
             </Field>
-            <Field label="No. Bus" hint={personal.myBus?.bus && personal.profile.busNumber === personal.myBus.bus ? 'Terisi otomatis dari “Bus Saya”.' : undefined}>
-              <TextInput placeholder="cth: Bus A" value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
+            <Field
+              label={L('No. Bus', 'Bus No.')}
+              hint={personal.myBus?.bus && personal.profile.busNumber === personal.myBus.bus ? L('Terisi otomatis dari “Bus Saya”.', 'Filled in automatically from “My Bus”.') : undefined}
+            >
+              <TextInput placeholder={L('cth: Bus A', 'e.g. Bus A')} value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             <Btn variant="danger" icon={Phone} onClick={openEmergency}>
-              Kontak Darurat
+              {L('Kontak Darurat', 'Emergency Contacts')}
             </Btn>
             {shared.transport.busLink ? (
               <a
@@ -214,11 +226,11 @@ export function ProfileCard({ className = '' }) {
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 px-4 text-[15px] font-bold text-white shadow-lg shadow-sky-500/20 hover:brightness-110"
               >
-                <Bus className="h-[18px] w-[18px]" /> Link Bus
+                <Bus className="h-[18px] w-[18px]" /> {L('Link Bus', 'Bus Link')}
               </a>
             ) : (
               <Btn variant="sky" icon={Bus} onClick={() => go('prep', 'transport')}>
-                Info Bus
+                {L('Info Bus', 'Bus Info')}
               </Btn>
             )}
           </div>
@@ -242,13 +254,13 @@ export function PrayerCard({ className = '' }) {
         <CardHeader
           icon={Heart}
           gradient="from-pink-500 to-rose-600"
-          title={pr.title}
-          subtitle={pr.subtitle}
+          title={tr(pr.title)}
+          subtitle={tr(pr.subtitle)}
           right={
             <div className="flex items-center gap-1.5">
               {isAdmin && (
                 <Btn size="sm" variant="ghost" onClick={() => go('admin', 'doa')}>
-                  Atur
+                  {L('Atur', 'Manage')}
                 </Btn>
               )}
               <Pill className="bg-rose-500/15 text-rose-600 dark:text-rose-300">{metrics.prayerPct}%</Pill>
@@ -256,7 +268,7 @@ export function PrayerCard({ className = '' }) {
           }
         />
         {pr.topics.length > 0 && (
-          <div className="mt-4 space-y-1.5" aria-label="Beban doa bersama">
+          <div className="mt-4 space-y-1.5" aria-label={L('Beban doa bersama', 'Shared prayer burdens')}>
             {pr.topics.map((t) => {
               const done = Boolean(personal.prayedTopics?.[t.id]);
               return (
@@ -272,7 +284,7 @@ export function PrayerCard({ className = '' }) {
                   )}
                 >
                   {done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" /> : <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />}
-                  <span className={done ? 'line-through' : ''}>{t.text}</span>
+                  <span className={done ? 'line-through' : ''}>{tr(t.text)}</span>
                 </button>
               );
             })}
@@ -281,7 +293,7 @@ export function PrayerCard({ className = '' }) {
         <div className="mt-4 space-y-2">
           {pr.days.map((d) => (
             <Inset key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-              <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100">{d.label}</span>
+              <span className="text-[15px] font-bold text-slate-800 dark:text-slate-100">{tr(d.label)}</span>
               <div className="flex flex-wrap gap-2">
                 {pr.items.map((it) => {
                   const on = prayerChecked(personal, d.id, it.id);
@@ -298,7 +310,7 @@ export function PrayerCard({ className = '' }) {
                           : 'border border-slate-200 bg-white/70 text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
                       )}
                     >
-                      {on ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {it.label}
+                      {on ? <Check className="h-4 w-4" /> : <span className="h-2 w-2 rounded-full bg-current opacity-40" />} {tr(it.label)}
                     </button>
                   );
                 })}
@@ -315,9 +327,9 @@ export function PrayerCard({ className = '' }) {
             setNewPrayer('');
           }}
         >
-          <TextInput value={newPrayer} onChange={(e) => setNewPrayer(e.target.value)} placeholder="Tambah beban doa pribadi atau nama pemuda..." />
+          <TextInput value={newPrayer} onChange={(e) => setNewPrayer(e.target.value)} placeholder={L('Tambah beban doa pribadi atau nama pemuda...', 'Add a personal prayer burden or a young person\'s name...')} />
           <Btn type="submit" variant="danger" icon={Plus}>
-            Doa
+            {L('Doa', 'Prayer')}
           </Btn>
         </form>
         {personal.customPrayers.length > 0 && (
@@ -331,7 +343,7 @@ export function PrayerCard({ className = '' }) {
                   {p.prayed ? '✓ ' : '• '}
                   {p.text}
                 </button>
-                <button aria-label="Hapus doa" onClick={() => update('customPrayers', (list) => list.filter((x) => x.id !== p.id))} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-rose-500/10 hover:text-rose-500">
+                <button aria-label={L('Hapus doa', 'Delete prayer')} onClick={() => update('customPrayers', (list) => list.filter((x) => x.id !== p.id))} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-rose-500/10 hover:text-rose-500">
                   <X className="h-4 w-4" />
                 </button>
               </span>

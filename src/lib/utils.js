@@ -1,4 +1,5 @@
 // Utilitas umum (tanpa dependensi React)
+import { L, locale } from './i18n.js';
 
 export const cx = (...parts) => parts.filter(Boolean).join(' ');
 
@@ -42,7 +43,7 @@ export function countdownTo(localWib, now = Date.now()) {
 export function timeLabel(ts) {
   if (!ts) return '';
   try {
-    return new Date(ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    return new Date(ts).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   } catch {
     return '';
   }
@@ -51,10 +52,10 @@ export function timeLabel(ts) {
 export function relativeTime(ts, now = Date.now()) {
   if (!ts) return '';
   const diff = Math.max(0, now - ts);
-  if (diff < 60_000) return 'baru saja';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} mnt lalu`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} jam lalu`;
-  return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  if (diff < 60_000) return L('baru saja', 'just now');
+  if (diff < 3_600_000) return L(`${Math.floor(diff / 60_000)} mnt lalu`, `${Math.floor(diff / 60_000)} min ago`);
+  if (diff < 86_400_000) return L(`${Math.floor(diff / 3_600_000)} jam lalu`, `${Math.floor(diff / 3_600_000)} h ago`);
+  return new Date(ts).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
 }
 
 export function safeJsonParse(text, fallback) {

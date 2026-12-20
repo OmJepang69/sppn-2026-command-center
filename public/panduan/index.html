@@ -7,6 +7,8 @@
 <meta name="description" content="Panduan penggunaan lengkap SPPN 2026 Command Center untuk peserta, tim pelayanan, PIC bus, dan koordinator.">
 <meta name="theme-color" content="#13235B">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="alternate" hreflang="id" href="/panduan">
+<link rel="alternate" hreflang="en" href="/panduan/en/">
 <script src="/panduan/panduan.js" defer></script>
 <style>
 :root{color-scheme:light dark;
@@ -49,6 +51,10 @@ img{max-width:100%;display:block}
 .facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:22px;color:#fff}
 .facts b{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:28px;display:block;line-height:1}
 .facts span{font-size:14px;color:#c9d2f2}
+.hero .wrap.langrow{display:flex;justify-content:flex-end;margin-top:calc(-1 * clamp(12px,3vw,40px));margin-bottom:14px}
+.lang{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;font-weight:700;font-size:15px;text-decoration:none;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.lang:hover{background:rgba(255,255,255,.18)}
+.lang b{font-size:12px;letter-spacing:.06em;padding:2px 7px;border-radius:999px;background:var(--or);color:#fff}
 
 /* frames */
 .ph{background:#0d1020;border-radius:30px;padding:8px;box-shadow:0 18px 50px rgba(5,10,40,.35)}
@@ -64,6 +70,7 @@ figcaption{font-size:14px;color:var(--mute);margin-top:10px;text-align:center}
 .toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
 .toc a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:9px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
 .toc a:hover{background:var(--soft)}
+.toc a.lang-t{margin-inline-start:auto;border:1px solid var(--line);color:var(--or-ink)}
 @media(max-width:900px){.toc{position:static}}
 
 /* steps */
@@ -143,6 +150,7 @@ dialog button{position:fixed;top:14px;right:14px;width:46px;height:46px;border-r
 <body>
 
 <header class="hero">
+ <div class="wrap langrow"><a class="lang" href="/panduan/en/" hreflang="en" lang="en"><b>EN</b> English</a></div>
  <div class="wrap">
   <div>
    <span class="k">Buku panduan resmi • Desember 2026</span>
@@ -168,7 +176,7 @@ dialog button{position:fixed;top:14px;right:14px;width:46px;height:46px;border-r
 
 <nav class="toc" aria-label="Daftar isi">
  <div class="wrap">
-  <a href="#mulai">Mulai</a><a href="#akses">Siapa melihat apa</a><a href="#peserta">Peserta</a><a href="#tim">Tim pelayanan</a><a href="#bus">PIC Bus</a><a href="#koordinator">Koordinator</a><a href="#offline">Offline & kalender</a><a href="#privasi">Keamanan</a><a href="#faq">Tanya-jawab</a>
+  <a href="#mulai">Mulai</a><a href="#akses">Siapa melihat apa</a><a href="#peserta">Peserta</a><a href="#tim">Tim pelayanan</a><a href="#bus">PIC Bus</a><a href="#koordinator">Koordinator</a><a href="#offline">Offline & kalender</a><a href="#privasi">Keamanan</a><a href="#faq">Tanya-jawab</a><a class="lang-t" href="/panduan/en/" hreflang="en" lang="en">English</a>
  </div>
 </nav>
 
@@ -468,6 +476,7 @@ dialog button{position:fixed;top:14px;right:14px;width:46px;height:46px;border-r
   <span class="k">Tanya-jawab</span>
   <h2>Kalau ada kendala</h2>
   <div style="margin-top:20px;max-width:900px">
+   <details><summary>Ganti bahasa ke English (ID / EN)</summary><p>Ketuk tombol <b>ID / EN</b> di kanan atas aplikasi — tersedia juga di layar masuk. Pilihan bahasa tersimpan per perangkat. Koordinator dapat mengubah teks versi English (jadwal, pengumuman, berita, dll.) di Admin Studio → <b>Bahasa / English</b>. Lirik kidung tetap berbahasa Indonesia (sesuai yang dinyanyikan), kecuali Koordinator menambahkan lirik English resmi. Panduan ini juga tersedia dalam <a href="/panduan/en/" hreflang="en" lang="en">English</a>.</p></details>
    <details><summary>Muncul “PIN peran telah diganti Koordinator. Silakan login ulang.”</summary><p>Koordinator baru saja mengganti PIN peran Anda, sehingga sesi lama otomatis keluar. Minta PIN baru ke Koordinator lalu masuk lagi.</p></details>
    <details><summary>“Peran … belum diaktifkan”</summary><p>Peran itu masih terkunci. Koordinator perlu mengatur PIN-nya di Admin Studio → PIN & Akses.</p></details>
    <details><summary>Nama saya tidak ditemukan di Bus Saya</summary><p>Coba nama depan saja atau ejaan lain. Bila tetap tidak ada, nama Anda belum tercatat di spreadsheet pembagian bus — hubungi PIC bus lokal.</p></details>

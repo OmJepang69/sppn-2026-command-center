@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { X, ShieldCheck, Lock, Plus, Trash2, ArrowUp, ArrowDown, Pencil, Check, Bus } from 'lucide-react';
 import { APP_THEMES } from '../data/defaults.js';
 import { cx, moveItem, uid } from '../lib/utils.js';
+import { L } from '../lib/i18n.js';
 
 export const ThemeContext = createContext({ theme: APP_THEMES.aurora, isDark: false });
 export const useTheme = () => useContext(ThemeContext);
@@ -164,11 +165,11 @@ export function Pill({ className = '', children }) {
 export function AccessBadge({ canEdit }) {
   return canEdit ? (
     <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-      <ShieldCheck className="h-3.5 w-3.5" /> Edit Aktif
+      <ShieldCheck className="h-3.5 w-3.5" /> {L('Edit Aktif', 'Can edit')}
     </Pill>
   ) : (
     <Pill className="bg-slate-500/15 text-slate-600 dark:text-slate-400">
-      <Lock className="h-3.5 w-3.5" /> Mode Pantau
+      <Lock className="h-3.5 w-3.5" /> {L('Mode Pantau', 'View only')}
     </Pill>
   );
 }
@@ -273,7 +274,7 @@ export function Modal({ open, onClose, title, icon, gradient, size = 'md', child
             {icon && <GradIcon icon={icon} gradient={gradient} size="sm" />}
             <h3 className="truncate text-lg font-extrabold text-slate-900 dark:text-white">{title}</h3>
           </div>
-          <IconBtn icon={X} label="Tutup" tone="plain" onClick={onClose} />
+          <IconBtn icon={X} label={L('Tutup', 'Close')} tone="plain" onClick={onClose} />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
         {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-slate-200/70 px-5 py-4 dark:border-white/10">{footer}</div>}
@@ -317,7 +318,7 @@ export function CheckRow({ checked, onToggle, children, disabled, className = ''
 
 // ---------------- Editor daftar sederhana (untuk Koordinator) ----------------
 // items: [{id, ...}] ; renderEdit(item, patch) ; newItem() ; onChange(list)
-export function ListEditor({ items, onChange, renderEdit, newItem, addLabel = 'Tambah', emptyText = 'Belum ada item.' }) {
+export function ListEditor({ items, onChange, renderEdit, newItem, addLabel = L('Tambah', 'Add'), emptyText = L('Belum ada item.', 'No items yet.') }) {
   const patch = (id, changes) => onChange(items.map((it) => (it.id === id ? { ...it, ...changes } : it)));
   return (
     <div className="space-y-2.5">
@@ -326,9 +327,9 @@ export function ListEditor({ items, onChange, renderEdit, newItem, addLabel = 'T
         <Inset key={it.id} className="flex items-start gap-2 p-2.5">
           <div className="min-w-0 flex-1 space-y-2">{renderEdit(it, (changes) => patch(it.id, changes), idx)}</div>
           <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
-            <IconBtn icon={ArrowUp} label="Naikkan" tone="plain" className="h-9 w-9" disabled={idx === 0} onClick={() => onChange(moveItem(items, idx, -1))} />
-            <IconBtn icon={ArrowDown} label="Turunkan" tone="plain" className="h-9 w-9" disabled={idx === items.length - 1} onClick={() => onChange(moveItem(items, idx, 1))} />
-            <IconBtn icon={Trash2} label="Hapus" tone="danger" className="h-9 w-9" onClick={() => onChange(items.filter((x) => x.id !== it.id))} />
+            <IconBtn icon={ArrowUp} label={L('Naikkan', 'Move up')} tone="plain" className="h-9 w-9" disabled={idx === 0} onClick={() => onChange(moveItem(items, idx, -1))} />
+            <IconBtn icon={ArrowDown} label={L('Turunkan', 'Move down')} tone="plain" className="h-9 w-9" disabled={idx === items.length - 1} onClick={() => onChange(moveItem(items, idx, 1))} />
+            <IconBtn icon={Trash2} label={L('Hapus', 'Delete')} tone="danger" className="h-9 w-9" onClick={() => onChange(items.filter((x) => x.id !== it.id))} />
           </div>
         </Inset>
       ))}
@@ -340,7 +341,7 @@ export function ListEditor({ items, onChange, renderEdit, newItem, addLabel = 'T
 }
 
 // Editor daftar teks (satu baris per item)
-export function StringListEditor({ items, onChange, placeholder = 'Tulis item...', addLabel = 'Tambah baris' }) {
+export function StringListEditor({ items, onChange, placeholder = L('Tulis item...', 'Write an item...'), addLabel = L('Tambah baris', 'Add line') }) {
   const wrapped = items.map((text, i) => ({ id: `row${i}`, text }));
   return (
     <ListEditor
@@ -357,7 +358,7 @@ export function StringListEditor({ items, onChange, placeholder = 'Tulis item...
 export function EditToggle({ editing, onClick }) {
   return (
     <Btn variant={editing ? 'success' : 'ghost'} size="sm" icon={editing ? Check : Pencil} onClick={onClick}>
-      {editing ? 'Selesai' : 'Edit'}
+      {editing ? L('Selesai', 'Done') : L('Edit', 'Edit')}
     </Btn>
   );
 }
@@ -373,11 +374,11 @@ export function useDraft(source, open) {
 }
 
 // ---------------- Penanda "khusus rombongan bus dari Jakarta" ----------------
-const LEG_BADGE = { depart: 'Bus Jakarta • Berangkat', return: 'Bus Jakarta • Pulang' };
+const LEG_BADGE = { depart: ['Bus Jakarta • Berangkat', 'Jakarta bus • Departure'], return: ['Bus Jakarta • Pulang', 'Jakarta bus • Return'] };
 export function BusOnlyBadge({ className = '', leg = '' }) {
   return (
     <Pill className={cx('bg-orange-500/15 text-orange-700 dark:text-orange-300', className)}>
-      <Bus className="h-3.5 w-3.5" /> {LEG_BADGE[leg] || 'Rombongan Bus Jakarta'}
+      <Bus className="h-3.5 w-3.5" /> {LEG_BADGE[leg] ? L(...LEG_BADGE[leg]) : L('Rombongan Bus Jakarta', 'Jakarta group bus')}
     </Pill>
   );
 }
@@ -388,15 +389,17 @@ export function BusOnlyToggle({ checked, onChange, id, leg = '', onLeg }) {
       <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 py-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
         <input id={id} type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500" />
         <span>
-          Khusus rombongan bus dari Jakarta
-          <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Disembunyikan untuk peserta yang tidak memakai bus pada perjalanan ini.</span>
+          {L('Khusus rombongan bus dari Jakarta', 'Only for the Jakarta group bus')}
+          <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">
+            {L('Disembunyikan untuk peserta yang tidak memakai bus pada perjalanan ini.', 'Hidden from participants who are not taking the bus on this trip.')}
+          </span>
         </span>
       </label>
       {checked && onLeg && (
-        <Select className="ml-6 w-auto" value={leg || 'both'} onChange={(e) => onLeg(e.target.value)} aria-label="Perjalanan bus">
-          <option value="both">Berangkat & pulang</option>
-          <option value="depart">Hanya keberangkatan (24 Des)</option>
-          <option value="return">Hanya kepulangan (26 Des)</option>
+        <Select className="ml-6 w-auto" value={leg || 'both'} onChange={(e) => onLeg(e.target.value)} aria-label={L('Perjalanan bus', 'Bus trip')}>
+          <option value="both">{L('Berangkat & pulang', 'Departure & return')}</option>
+          <option value="depart">{L('Hanya keberangkatan (24 Des)', 'Departure only (24 Dec)')}</option>
+          <option value="return">{L('Hanya kepulangan (26 Des)', 'Return only (26 Dec)')}</option>
         </Select>
       )}
     </div>

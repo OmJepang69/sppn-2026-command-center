@@ -14,6 +14,7 @@ import { readLocal, writeLocal, removeLocal, uid } from '../lib/utils.js';
 import { canEditSection, canEditCustomMenuState, memberKeyOf, isLimitedRole, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
 import { validateInterest } from '../../shared/forms.js';
 import { DEFAULT_SHARED } from '../data/defaults.js';
+import { L, getLang } from '../lib/i18n.js';
 
 const LS_DOC = (mode) => `sppn_v3_doc_${mode}`;
 const LS_PENDING = 'sppn_v3_pending';
@@ -165,7 +166,7 @@ export function useTeamStore({ notify }) {
       let cfg = null;
       let networkFailed = false;
       try {
-        const res = await fetch('/api/config', { cache: 'no-store', signal: ctrl.signal });
+        const res = await fetch('/api/config', { cache: 'no-store', signal: ctrl.signal, headers: { 'X-Lang': getLang() } });
         const type = res.headers.get('content-type') || '';
         if (res.ok && type.includes('application/json')) cfg = await res.json();
       } catch {
@@ -189,7 +190,7 @@ export function useTeamStore({ notify }) {
         setMode('secure');
         if (cfg.offline) setStatus('offline');
       } else {
-        setReason(cfg?.reason || 'Server API (/api) belum aktif — berjalan di Mode Lokal perangkat ini.');
+        setReason(cfg?.reason || L('Server API (/api) belum aktif — berjalan di Mode Lokal perangkat ini.', 'Server API (/api) is not active — running in Local mode on this device.'));
         docRef.current = readLocal(LS_DOC('local'), {});
         setDoc(docRef.current);
         setLocalPins(await loadLocalPins());
@@ -214,12 +215,12 @@ export function useTeamStore({ notify }) {
       return;
     }
     if (mode === 'secure' && s?.token && navigator.onLine) {
-      fetch('/api/session', { headers: { Authorization: `Bearer ${s.token}` }, cache: 'no-store' })
+      fetch('/api/session', { headers: { Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() }, cache: 'no-store' })
         .then((res) => {
           if (res.status === 401) {
             setSession(null);
             removeLocal(LS_SESSION);
-            notifyRef.current?.('Sesi berakhir atau PIN peran diganti. Silakan login ulang.');
+            notifyRef.current?.(L('Sesi berakhir atau PIN peran diganti. Silakan login ulang.', 'Your session ended or the role PIN was changed. Please sign in again.'));
           }
         })
         .catch(() => {});
@@ -252,7 +253,7 @@ export function useTeamStore({ notify }) {
       const res = await fetch(stateUrl, { cache: 'no-store' });
       if (res.status === 401 || res.status === 403) {
         setStatus('error');
-        setStatusDetail('Rules Firebase belum mengizinkan baca. Pasang rules dari Admin Studio › Cloud & Keamanan.');
+        setStatusDetail(L('Rules Firebase belum mengizinkan baca. Pasang rules dari Admin Studio › Cloud & Keamanan.', 'Firebase Rules do not allow reading yet. Install the rules from Admin Studio › Cloud & Security.'));
         return false;
       }
       if (!res.ok) throw new Error(String(res.status));
@@ -351,7 +352,7 @@ export function useTeamStore({ notify }) {
       es.addEventListener('patch', (e) => applyEvent('patch', e.data));
       es.addEventListener('cancel', () => {
         setStatus('error');
-        setStatusDetail('Firebase menolak streaming (cek Rules baca untuk node state).');
+        setStatusDetail(L('Firebase menolak streaming (cek Rules baca untuk node state).', 'Firebase refused streaming (check the read Rules for the state node).'));
       });
       let lastFallbackPull = 0;
       es.addEventListener('error', () => {
@@ -396,13 +397,13 @@ export function useTeamStore({ notify }) {
         method: beat ? 'POST' : 'GET',
         cache: 'no-store',
         keepalive: false,
-        headers: { Authorization: `Bearer ${s.token}`, ...(beat ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { Authorization: `Bearer ${s.token}`, 'X-Lang': getLang(), ...(beat ? { 'Content-Type': 'application/json' } : {}) },
         body: beat ? JSON.stringify({ beat: true }) : undefined
       });
       const body = await res.json().catch(() => ({}));
       if (res.status === 401) {
         setSession(null);
-        notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
+        notifyRef.current?.(body.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
         return false;
       }
       if (!res.ok) throw new Error(body.error || String(res.status));
@@ -450,7 +451,7 @@ export function useTeamStore({ notify }) {
     try {
       const res = await fetch('/api/write', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
         body: JSON.stringify({ ops: entries.map((e) => ({ path: e.path, value: e.value })), note })
       });
       const body = await res.json().catch(() => ({}));
@@ -474,11 +475,11 @@ export function useTeamStore({ notify }) {
         pendingRef.current.clear();
         notesRef.current = [];
         setSession(null);
-        notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
+        notifyRef.current?.(body.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
       } else if ([400, 403, 404, 413].includes(res.status)) {
         entries.forEach((e) => pendingRef.current.delete(e.path));
         notesRef.current = [];
-        notifyRef.current?.(body.error || 'Perubahan ditolak server.');
+        notifyRef.current?.(body.error || L('Perubahan ditolak server.', 'The server rejected the change.'));
         pullSnapshot();
       } else {
         retry = true;
@@ -491,7 +492,7 @@ export function useTeamStore({ notify }) {
     setPendingVersion((v) => v + 1);
     if (retry) {
       setStatus(navigator.onLine ? 'error' : 'offline');
-      setStatusDetail('Perubahan diantrikan & akan dikirim ulang otomatis.');
+      setStatusDetail(L('Perubahan diantrikan & akan dikirim ulang otomatis.', 'Changes are queued & will be resent automatically.'));
       clearTimeout(flushTimer.current);
       flushTimer.current = setTimeout(() => flush(), retryDelay.current);
       retryDelay.current = Math.min(retryDelay.current * 2, 30_000);
@@ -641,7 +642,7 @@ export function useTeamStore({ notify }) {
   const commit = useCallback(
     (sectionKey, value, note) => {
       if (!canEditSection(sessionRef.current?.roleId, sectionKey)) {
-        notifyRef.current?.('Mode Pantau: peran Anda tidak berhak mengubah bagian ini.');
+        notifyRef.current?.(L('Mode Pantau: peran Anda tidak berhak mengubah bagian ini.', 'View only: your role cannot change this section.'));
         return false;
       }
       return commitRaw(sectionKey, value, note);
@@ -654,7 +655,7 @@ export function useTeamStore({ notify }) {
   const commitCustomState = useCallback(
     (menu, map, note) => {
       if (!canEditCustomMenuState(sessionRef.current?.roleId, menu)) {
-        notifyRef.current?.('Checklist tim ini hanya dapat diisi peran yang ditunjuk Koordinator.');
+        notifyRef.current?.(L('Checklist tim ini hanya dapat diisi peran yang ditunjuk Koordinator.', 'This team checklist can only be filled in by roles chosen by the Coordinator.'));
         return false;
       }
       return commitRaw(`customState/${menu.id}`, map, note);
@@ -684,31 +685,31 @@ export function useTeamStore({ notify }) {
   const login = useCallback(
     async ({ roleId, name, pin }) => {
       const cleanName = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
-      if (cleanName.length < 2) return { ok: false, error: 'Nama minimal 2 huruf.' };
+      if (cleanName.length < 2) return { ok: false, error: L('Nama minimal 2 huruf.', 'Name must be at least 2 letters.') };
       if (mode === 'secure') {
         try {
           const res = await fetch('/api/login', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
             body: JSON.stringify({ roleId, name: cleanName, pin })
           });
           const body = await res.json().catch(() => ({}));
-          if (!res.ok) return { ok: false, error: body.error || 'Login gagal.' };
+          if (!res.ok) return { ok: false, error: body.error || L('Login gagal.', 'Sign-in failed.') };
           setSession({ mode: 'secure', roleId: body.roleId, name: body.name, memberKey: body.memberKey, token: body.token, exp: body.exp });
           return { ok: true };
         } catch {
-          return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+          return { ok: false, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
         }
       }
       if (mode === 'local') {
         const pins = localPins || (await loadLocalPins());
         const rec = pins[roleId];
-        if (!rec || rec.mode === 'locked') return { ok: false, error: 'Peran ini belum diaktifkan Koordinator.' };
-        if (rec.mode === 'pin' && (await sha256(String(pin || ''))) !== rec.hash) return { ok: false, error: 'PIN tidak sesuai.' };
+        if (!rec || rec.mode === 'locked') return { ok: false, error: L('Peran ini belum diaktifkan Koordinator.', 'The Coordinator has not activated this role yet.') };
+        if (rec.mode === 'pin' && (await sha256(String(pin || ''))) !== rec.hash) return { ok: false, error: L('PIN tidak sesuai.', 'Incorrect PIN.') };
         setSession({ mode: 'local', roleId, name: cleanName, memberKey: memberKeyOf(roleId, cleanName) });
         return { ok: true };
       }
-      return { ok: false, error: 'Aplikasi masih memeriksa server, coba lagi sebentar.' };
+      return { ok: false, error: L('Aplikasi masih memeriksa server, coba lagi sebentar.', 'The app is still checking the server, try again in a moment.') };
     },
     [mode, localPins]
   );
@@ -720,7 +721,7 @@ export function useTeamStore({ notify }) {
       fetch('/api/write', {
         method: 'POST',
         keepalive: true,
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
         body: JSON.stringify({ ops: [{ path: `presence/${s.memberKey}`, value: false }] })
       }).catch(() => {});
     } else if (mode === 'local' && s && !isLimitedRole(s.roleId)) {
@@ -736,33 +737,33 @@ export function useTeamStore({ notify }) {
   const interestApi = useCallback(
     async (method, body, form) => {
       const s = sessionRef.current;
-      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+      if (!s) return { ok: false, error: L('Silakan login terlebih dahulu.', 'Please sign in first.') };
       if (mode === 'secure') {
         try {
           const res = await fetch('/api/interest', {
             method,
             cache: 'no-store',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
             body: body ? JSON.stringify(body) : undefined
           });
           const json = await res.json().catch(() => ({}));
           if (res.status === 401) {
             setSession(null);
-            notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+            notifyRef.current?.(json.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
           }
-          return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || 'Server menolak permintaan.' };
+          return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || L('Server menolak permintaan.', 'The server rejected the request.') };
         } catch {
-          return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+          return { ok: false, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
         }
       }
       // Mode lokal: disimpan di perangkat (untuk uji coba)
       const all = readLocal(LS_INTEREST, {});
       if (method === 'GET') {
-        if (s.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+        if (s.roleId !== 'koordinator') return { ok: false, error: L('Hanya Koordinator.', 'Coordinator only.') };
         return { ok: true, items: Object.values(all).sort((a, b) => (b.at || 0) - (a.at || 0)) };
       }
       if (body?.action === 'delete') {
-        if (s.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+        if (s.roleId !== 'koordinator') return { ok: false, error: L('Hanya Koordinator.', 'Coordinator only.') };
         delete all[body.id];
         writeLocal(LS_INTEREST, all);
         return { ok: true };
@@ -770,10 +771,10 @@ export function useTeamStore({ notify }) {
       const year = new Date().getFullYear();
       let data;
       try {
-        if (form && !form.enabled) return { ok: false, error: 'Formulir minat sedang ditutup oleh panitia.' };
+        if (form && !form.enabled) return { ok: false, error: L('Formulir minat sedang ditutup oleh panitia.', 'The interest form is currently closed by the committee.') };
         data = validateInterest(body.data, form, year);
       } catch (e) {
-        return { ok: false, error: e.message };
+        return { ok: false, error: L(e.message, e.en) };
       }
       const existing = body?.id ? all[body.id] : null;
       const id = existing ? existing.id : `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -789,18 +790,18 @@ export function useTeamStore({ notify }) {
   const fetchBus = useCallback(
     async (q = '') => {
       const s = sessionRef.current;
-      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
-      if (mode !== 'secure') return { ok: false, error: 'Pencarian bus tersedia saat aplikasi tersambung ke server.' };
+      if (!s) return { ok: false, error: L('Silakan login terlebih dahulu.', 'Please sign in first.') };
+      if (mode !== 'secure') return { ok: false, error: L('Pencarian bus tersedia saat aplikasi tersambung ke server.', 'Bus search is available when the app is connected to the server.') };
       try {
-        const res = await fetch(`/api/bus${q ? `?q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}` } });
+        const res = await fetch(`/api/bus${q ? `?q=${encodeURIComponent(q)}` : ''}`, { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() } });
         const json = await res.json().catch(() => ({}));
         if (res.status === 401) {
           setSession(null);
-          notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+          notifyRef.current?.(json.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
         }
-        return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || 'Data bus belum dapat dimuat.' };
+        return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || L('Data bus belum dapat dimuat.', 'Bus data cannot be loaded yet.') };
       } catch {
-        return { ok: false, offline: true, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+        return { ok: false, offline: true, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
       }
     },
     [mode]
@@ -809,23 +810,23 @@ export function useTeamStore({ notify }) {
   const busApi = useCallback(
     async (method, { query = '', body } = {}) => {
       const s = sessionRef.current;
-      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
-      if (mode !== 'secure') return { ok: false, error: 'Fitur ini tersedia saat aplikasi tersambung ke server.' };
+      if (!s) return { ok: false, error: L('Silakan login terlebih dahulu.', 'Please sign in first.') };
+      if (mode !== 'secure') return { ok: false, error: L('Fitur ini tersedia saat aplikasi tersambung ke server.', 'This feature is available when the app is connected to the server.') };
       try {
         const res = await fetch(`/api/bus${query}`, {
           method,
           cache: 'no-store',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
           body: body ? JSON.stringify(body) : undefined
         });
         const json = await res.json().catch(() => ({}));
         if (res.status === 401) {
           setSession(null);
-          notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+          notifyRef.current?.(json.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
         }
-        return res.ok ? { ok: true, ...json } : { ok: false, status: res.status, error: json.error || 'Server menolak permintaan.' };
+        return res.ok ? { ok: true, ...json } : { ok: false, status: res.status, error: json.error || L('Server menolak permintaan.', 'The server rejected the request.') };
       } catch {
-        return { ok: false, offline: true, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+        return { ok: false, offline: true, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
       }
     },
     [mode]
@@ -863,21 +864,21 @@ export function useTeamStore({ notify }) {
   const setPins = useCallback(
     async (changes) => {
       const s = sessionRef.current;
-      if (s?.roleId !== 'koordinator') return { ok: false, error: 'Hanya Koordinator.' };
+      if (s?.roleId !== 'koordinator') return { ok: false, error: L('Hanya Koordinator.', 'Coordinator only.') };
       if (mode === 'secure') {
         try {
           const res = await fetch('/api/pins', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
             body: JSON.stringify({ pins: changes })
           });
           const body = await res.json().catch(() => ({}));
-          if (!res.ok) return { ok: false, error: body.error || 'Gagal menyimpan PIN.' };
+          if (!res.ok) return { ok: false, error: body.error || L('Gagal menyimpan PIN.', 'Failed to save the PIN.') };
           setServerInfo((info) => ({ ...info, roles: body.roles }));
           if (body.token) setSession((cur) => ({ ...cur, token: body.token }));
           return { ok: true };
         } catch {
-          return { ok: false, error: 'Tidak dapat menghubungi server.' };
+          return { ok: false, error: L('Tidak dapat menghubungi server.', 'Cannot reach the server.') };
         }
       }
       const pins = { ...(localPins || (await loadLocalPins())) };
@@ -886,7 +887,7 @@ export function useTeamStore({ notify }) {
         if (value === '__open__' && roleId !== 'koordinator') pins[roleId] = { mode: 'open' };
         else if (value === '__locked__' && roleId !== 'koordinator') pins[roleId] = { mode: 'locked' };
         else if (/^[A-Za-z0-9]{4,32}$/.test(value)) pins[roleId] = { mode: 'pin', hash: await sha256(value) };
-        else return { ok: false, error: 'PIN harus 4–32 karakter huruf/angka.' };
+        else return { ok: false, error: L('PIN harus 4–32 karakter huruf/angka.', 'PIN must be 4–32 letters/numbers.') };
       }
       writeLocal(LS_LOCAL_PINS, pins);
       setLocalPins(pins);

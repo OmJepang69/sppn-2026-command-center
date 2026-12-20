@@ -44,7 +44,8 @@ export const SECTION_EDITORS = {
   'ministry/testimonies': ['kesaksian'],
   hymnsPpt: ['musik'],
   prayer: [],
-  interestForm: []
+  interestForm: [],
+  translations: []
 };
 
 export const SECTION_KEYS = Object.keys(SECTION_EDITORS);
@@ -70,14 +71,16 @@ export const SECTION_TYPES = {
   'ministry/testimonies': 'array',
   hymnsPpt: 'array',
   prayer: 'object',
-  interestForm: 'object'
+  interestForm: 'object',
+  translations: 'object'
 };
 
 // Batas ukuran per bagian (byte JSON) — mencegah penyalahgunaan kuota database
 export const SECTION_MAX_BYTES = {
   hymnsPpt: 400_000,
   customMenus: 200_000,
-  schedule: 120_000
+  schedule: 120_000,
+  translations: 450_000
 };
 export const DEFAULT_SECTION_MAX_BYTES = 60_000;
 

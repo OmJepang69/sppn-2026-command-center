@@ -4,7 +4,9 @@ import { ROLE_ICONS } from '../components/icons.js';
 import { Glass, GradIcon, Btn, TextInput, Field, Pill } from '../components/ui.jsx';
 import { TEAM_ROLES } from '../data/defaults.js';
 import { cx, readLocal, writeLocal } from '../lib/utils.js';
-import { BusGroupChoice, BUS_QUESTION } from '../components/BusFinder.jsx';
+import { BusGroupChoice, BUS_QUESTION, BUS_QUESTION_EN } from '../components/BusFinder.jsx';
+import { L, tr } from '../lib/i18n.js';
+import LangToggle from '../components/LangToggle.jsx';
 
 export const LS_ENTRY = 'sppn_v3_entry';
 const TEAM_ONLY = TEAM_ROLES.filter((r) => r.id !== 'peserta');
@@ -25,7 +27,14 @@ export default function LoginScreen(props) {
     writeLocal(LS_ENTRY, p);
     window.scrollTo({ top: 0 });
   };
-  return panel === 'team' ? <TeamLogin {...props} onPeserta={() => switchTo('peserta')} /> : <PesertaLogin {...props} onTeam={() => switchTo('team')} />;
+  return (
+    <>
+      <div className="fixed right-3 top-3 z-50 sm:right-5 sm:top-5">
+        <LangToggle />
+      </div>
+      {panel === 'team' ? <TeamLogin {...props} onPeserta={() => switchTo('peserta')} /> : <PesertaLogin {...props} onTeam={() => switchTo('team')} />}
+    </>
+  );
 }
 
 function ModePill({ store }) {
@@ -33,15 +42,15 @@ function ModePill({ store }) {
     <Pill className="bg-black/20 text-white">
       {store.mode === 'detecting' ? (
         <>
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Memeriksa server...
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> {L('Memeriksa server...', 'Checking server...')}
         </>
       ) : store.mode === 'secure' ? (
         <>
-          <Wifi className="h-3.5 w-3.5" /> Tersambung
+          <Wifi className="h-3.5 w-3.5" /> {L('Tersambung', 'Connected')}
         </>
       ) : (
         <>
-          <HardDrive className="h-3.5 w-3.5" /> Mode Lokal Perangkat
+          <HardDrive className="h-3.5 w-3.5" /> {L('Mode Lokal Perangkat', 'Device Local Mode')}
         </>
       )}
     </Pill>
@@ -62,8 +71,8 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (name.trim().length < 2) return setError('Tulis nama lengkap Anda (minimal 2 huruf).');
-    if (!bus) return setError('Pilih apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang).');
+    if (name.trim().length < 2) return setError(L('Tulis nama lengkap Anda (minimal 2 huruf).', 'Write your full name (at least 2 letters).'));
+    if (!bus) return setError(L('Pilih apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang).', 'Choose whether you are taking the group bus from Jakarta (departure and/or return).'));
     setBusy(true);
     const res = await store.login({ roleId: 'peserta', name, pin });
     setBusy(false);
@@ -75,36 +84,48 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center p-3 sm:p-6">
+    <div className="relative flex min-h-[100dvh] items-center justify-center p-3 pt-16 sm:p-6 sm:pt-20">
       <Glass className="w-full max-w-xl overflow-hidden">
         <div className="bg-gradient-to-br from-[#13235B] via-[#1d3380] to-[#E8692E] p-6 text-white sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Pill className="bg-white/20 text-white">
-              <Sparkles className="h-3.5 w-3.5" /> PESERTA {event.appName}
+              <Sparkles className="h-3.5 w-3.5" /> {L('PESERTA', 'PARTICIPANT')} {event.appName}
             </Pill>
             <ModePill store={store} />
           </div>
-          <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{event.title}</h1>
-          <p className="mt-1.5 text-base text-white/85">{event.subtitle}</p>
-          <p className="mt-3 text-[15px] leading-relaxed text-white/90">Selamat datang! Masuk untuk melihat jadwal peserta, kidung & materi, persiapan, dan formulir Minat FTTI.</p>
+          <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{tr(event.title)}</h1>
+          <p className="mt-1.5 text-base text-white/85">{tr(event.subtitle)}</p>
+          <p className="mt-3 text-[15px] leading-relaxed text-white/90">
+            {L(
+              'Selamat datang! Masuk untuk melihat jadwal peserta, kidung & materi, persiapan, dan formulir Minat FTTI.',
+              'Welcome! Sign in to see the participant schedule, hymns & materials, preparation, and the FTTI Interest form.'
+            )}
+          </p>
         </div>
 
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-7">
           {fromQr && (
             <div className="rounded-2xl border border-orange-400/40 bg-gradient-to-r from-amber-400/15 to-orange-500/10 px-4 py-3 text-[15px] leading-relaxed text-slate-800 dark:text-amber-100">
-              <b>Formulir Minat FTTI.</b> Isi nama & pilihan bus, lalu masuk — Anda langsung diarahkan ke formulir dan e-card.
+              {L(
+                <>
+                  <b>Formulir Minat FTTI.</b> Isi nama & pilihan bus, lalu masuk — Anda langsung diarahkan ke formulir dan e-card.
+                </>,
+                <>
+                  <b>FTTI Interest form.</b> Fill in your name & bus choice, then sign in — you will go straight to the form and e-card.
+                </>
+              )}
             </div>
           )}
-          <Field label="1. Nama Lengkap">
-            <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder="mis. Sdra. Yohanes Wijaya" minLength={2} />
+          <Field label={L('1. Nama Lengkap', '1. Full Name')}>
+            <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder={L('mis. Sdra. Yohanes Wijaya', 'e.g. Sdra. Yohanes Wijaya')} minLength={2} />
           </Field>
           <div>
-            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">2. {BUS_QUESTION}</div>
+            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">2. {L(BUS_QUESTION, BUS_QUESTION_EN)}</div>
             <BusGroupChoice value={bus} onChange={(v) => { setBus(v); setError(''); }} />
           </div>
           {needsPin && (
-            <Field label="3. Kode Masuk Peserta">
-              <TextInput type="password" autoComplete="current-password" value={pin} onChange={(e) => { setPin(e.target.value); setError(''); }} placeholder="Kode dari panitia" />
+            <Field label={L('3. Kode Masuk Peserta', '3. Participant Access Code')}>
+              <TextInput type="password" autoComplete="current-password" value={pin} onChange={(e) => { setPin(e.target.value); setError(''); }} placeholder={L('Kode dari panitia', 'Code from the committee')} />
             </Field>
           )}
           {error && (
@@ -113,19 +134,23 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
             </div>
           )}
           {mode === 'locked' && store.mode !== 'detecting' && (
-            <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">Akses peserta belum dibuka panitia. Coba beberapa saat lagi.</div>
+            <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+              {L('Akses peserta belum dibuka panitia. Coba beberapa saat lagi.', 'The committee has not opened participant access yet. Please try again later.')}
+            </div>
           )}
           <Btn type="submit" size="lg" variant="warning" className="w-full" icon={busy ? Loader2 : ArrowRight} disabled={busy || store.mode === 'detecting' || mode === 'locked'}>
-            {busy ? 'Memeriksa...' : 'Masuk sebagai Peserta'}
+            {busy ? L('Memeriksa...', 'Checking...') : L('Masuk sebagai Peserta', 'Sign in as Participant')}
           </Btn>
-          <p className="text-center text-xs text-slate-500 dark:text-slate-400">Pilihan bus dapat diubah kapan saja di menu Persiapan → Bus & Lokasi.</p>
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            {L('Pilihan bus dapat diubah kapan saja di menu Persiapan → Bus & Lokasi.', 'You can change your bus choice anytime in Preparation → Bus & Location.')}
+          </p>
         </form>
         <div className="flex flex-wrap items-center justify-center gap-x-5 border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
           <button type="button" onClick={onTeam} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-indigo-600 hover:underline dark:text-slate-400">
-            <Users className="h-4 w-4" /> Tim pelayanan / panitia? Masuk di sini
+            <Users className="h-4 w-4" /> {L('Tim pelayanan / panitia? Masuk di sini', 'Serving team / committee? Sign in here')}
           </button>
           <a href="/panduan" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
-            <LifeBuoy className="h-4 w-4" /> Panduan penggunaan
+            <LifeBuoy className="h-4 w-4" /> {L('Panduan penggunaan', 'User guide')}
           </a>
         </div>
       </Glass>
@@ -159,22 +184,24 @@ function TeamLogin({ store, event, theme, onPeserta }) {
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] items-center justify-center p-3 sm:p-6">
+    <div className="relative flex min-h-[100dvh] items-center justify-center p-3 pt-16 sm:p-6 sm:pt-20">
       <Glass className="w-full max-w-4xl overflow-hidden">
         <div className={cx('bg-gradient-to-br p-6 text-white sm:p-8', theme.hero)}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Pill className="bg-white/20 text-white">
-              <Sparkles className="h-3.5 w-3.5" /> PORTAL AKSES TIM {event.appName}
+              <Sparkles className="h-3.5 w-3.5" /> {L(`PORTAL AKSES TIM ${event.appName}`, `${event.appName} TEAM ACCESS PORTAL`)}
             </Pill>
             <ModePill store={store} />
           </div>
-          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">{event.title}</h1>
-          <p className="mt-1 text-base text-white/85">Pilih peran pelayanan Anda agar hak akses edit & pantauan real-time tertata rapi.</p>
+          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">{tr(event.title)}</h1>
+          <p className="mt-1 text-base text-white/85">
+            {L('Pilih peran pelayanan Anda agar hak akses edit & pantauan real-time tertata rapi.', 'Choose your serving role so edit access & real-time monitoring stay organised.')}
+          </p>
         </div>
 
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-8">
           <div>
-            <div className="mb-2.5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">1. Pilih Peran</div>
+            <div className="mb-2.5 text-sm font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">{L('1. Pilih Peran', '1. Choose Role')}</div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {TEAM_ONLY.map((r) => {
                 const active = r.id === roleId;
@@ -197,27 +224,27 @@ function TeamLogin({ store, event, theme, onPeserta }) {
                     <GradIcon icon={Icon} gradient={r.gradient} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-[15px] font-extrabold text-slate-900 dark:text-white">{r.label}</span>
+                        <span className="truncate text-[15px] font-extrabold text-slate-900 dark:text-white">{tr(r.label)}</span>
                         {m === 'pin' && <Lock className="h-4 w-4 shrink-0 text-amber-500" />}
-                        {m === 'open' && <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">BEBAS</span>}
-                        {m === 'locked' && <span className="rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-black text-rose-700 dark:text-rose-300">TERKUNCI</span>}
+                        {m === 'open' && <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">{L('BEBAS', 'OPEN')}</span>}
+                        {m === 'locked' && <span className="rounded-md bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-black text-rose-700 dark:text-rose-300">{L('TERKUNCI', 'LOCKED')}</span>}
                       </div>
-                      <div className="truncate text-sm text-slate-500 dark:text-slate-400">{r.pic}</div>
+                      <div className="truncate text-sm text-slate-500 dark:text-slate-400">{tr(r.pic)}</div>
                     </div>
                   </button>
                 );
               })}
             </div>
             <div className="mt-3 rounded-2xl bg-slate-500/5 p-3.5 text-sm text-slate-600 dark:text-slate-300">
-              <strong className="text-slate-900 dark:text-white">Hak akses {role.label}:</strong> {role.desc}
+              <strong className="text-slate-900 dark:text-white">{L(`Hak akses ${role.label}:`, `${tr(role.label)} access:`)}</strong> {tr(role.desc)}
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="2. Nama Anda (tampil di log live)">
-              <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder="mis. Sdra. Yohanes" required minLength={2} />
+            <Field label={L('2. Nama Anda (tampil di log live)', '2. Your Name (shown in the live log)')}>
+              <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder={L('mis. Sdra. Yohanes', 'e.g. Sdra. Yohanes')} required minLength={2} />
             </Field>
-            <Field label={`3. PIN Peran ${needsPin ? '(wajib)' : mode === 'open' ? '(tidak perlu)' : ''}`}>
+            <Field label={L(`3. PIN Peran ${needsPin ? '(wajib)' : mode === 'open' ? '(tidak perlu)' : ''}`, `3. Role PIN ${needsPin ? '(required)' : mode === 'open' ? '(not needed)' : ''}`)}>
               <TextInput
                 type="password"
                 inputMode="text"
@@ -228,7 +255,13 @@ function TeamLogin({ store, event, theme, onPeserta }) {
                   setPin(e.target.value);
                   setError('');
                 }}
-                placeholder={needsPin ? 'Masukkan PIN dari Koordinator' : mode === 'open' ? 'Langsung klik Masuk' : 'Peran belum diaktifkan'}
+                placeholder={
+                  needsPin
+                    ? L('Masukkan PIN dari Koordinator', 'Enter the PIN from the Coordinator')
+                    : mode === 'open'
+                      ? L('Langsung klik Masuk', 'Just click Sign in')
+                      : L('Peran belum diaktifkan', 'Role not activated yet')
+                }
               />
             </Field>
           </div>
@@ -240,20 +273,28 @@ function TeamLogin({ store, event, theme, onPeserta }) {
           )}
           {store.mode === 'local' && (
             <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-              <strong>Mode Lokal:</strong> data hanya tersimpan & tersinkron di perangkat/browser ini. {store.reason}
+              {L(
+                <>
+                  <strong>Mode Lokal:</strong> data hanya tersimpan & tersinkron di perangkat/browser ini.
+                </>,
+                <>
+                  <strong>Local mode:</strong> data is only saved & synced on this device/browser.
+                </>
+              )}{' '}
+              {store.reason}
             </div>
           )}
 
           <Btn type="submit" size="lg" className="w-full" icon={busy ? Loader2 : UserCheck} disabled={busy || store.mode === 'detecting' || mode === 'locked'}>
-            {busy ? 'Memeriksa...' : `Masuk ke Workspace ${event.appName}`}
+            {busy ? L('Memeriksa...', 'Checking...') : L(`Masuk ke Workspace ${event.appName}`, `Sign in to the ${event.appName} Workspace`)}
           </Btn>
         </form>
         <div className="flex flex-wrap items-center justify-center gap-x-5 border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
           <button type="button" onClick={onPeserta} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
-            <ArrowRight className="h-4 w-4" /> Peserta SPPN? Masuk lewat panel peserta
+            <ArrowRight className="h-4 w-4" /> {L('Peserta SPPN? Masuk lewat panel peserta', 'SPPN participant? Sign in through the participant panel')}
           </button>
           <a href="/panduan" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
-            <LifeBuoy className="h-4 w-4" /> Panduan penggunaan
+            <LifeBuoy className="h-4 w-4" /> {L('Panduan penggunaan', 'User guide')}
           </a>
         </div>
       </Glass>

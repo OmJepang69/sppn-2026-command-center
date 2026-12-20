@@ -9,6 +9,7 @@ import { Glass, Inset, Btn, IconBtn, PageHeader, Pill, TextInput, Segmented, Emp
 import { ROLE_META, useTick } from '../components/ActivityFeed.jsx';
 import { cx, relativeTime } from '../lib/utils.js';
 import { ROLE_IDS } from '../../shared/permissions.js';
+import { L, tr } from '../lib/i18n.js';
 
 export const ONLINE_MS = 5 * 60_000; // heartbeat tiap 2 menit → toleransi 5 menit
 const RECENT_MS = 24 * 60 * 60_000;
@@ -33,9 +34,9 @@ function initials(name) {
 }
 
 const STATUS_UI = {
-  online: { dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: 'Online' },
-  recent: { dot: 'bg-amber-400', ring: 'ring-amber-300/50', pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', label: 'Hari ini' },
-  away: { dot: 'bg-slate-400', ring: 'ring-slate-300/40', pill: 'bg-slate-500/10 text-slate-500 dark:text-slate-400', label: 'Tidak aktif' }
+  online: { dot: 'bg-emerald-500', ring: 'ring-emerald-400/60', pill: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', label: 'Online', en: 'Online' },
+  recent: { dot: 'bg-amber-400', ring: 'ring-amber-300/50', pill: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', label: 'Hari ini', en: 'Today' },
+  away: { dot: 'bg-slate-400', ring: 'ring-slate-300/40', pill: 'bg-slate-500/10 text-slate-500 dark:text-slate-400', label: 'Tidak aktif', en: 'Inactive' }
 };
 
 function StatCard({ icon: Icon, gradient, value, label, hint }) {
@@ -98,27 +99,27 @@ export default function MembersView() {
       <PageHeader
         icon={Radar}
         gradient="from-lime-400 to-emerald-600"
-        title="Anggota Live"
-        subtitle="Pantau siapa saja yang sedang aktif di aplikasi — terlihat oleh seluruh tim secara real-time."
+        title={L('Anggota Live', 'Live Members')}
+        subtitle={L('Pantau siapa saja yang sedang aktif di aplikasi — terlihat oleh seluruh tim secara real-time.', 'See who is active in the app right now — visible to the whole team in real time.')}
       />
 
       <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <StatCard icon={Wifi} gradient="from-emerald-400 to-teal-600" value={counts.online} label="Online" hint="aktif ≤ 5 menit terakhir" />
-        <StatCard icon={Clock} gradient="from-amber-400 to-orange-600" value={counts.recent} label="Aktif 24 jam" hint="termasuk yang online" />
-        <StatCard icon={Users} gradient="from-indigo-500 to-violet-600" value={counts.total} label="Terdaftar" hint="pernah login (30 hari)" />
+        <StatCard icon={Wifi} gradient="from-emerald-400 to-teal-600" value={counts.online} label="Online" hint={L('aktif ≤ 5 menit terakhir', 'active in the last ≤ 5 minutes')} />
+        <StatCard icon={Clock} gradient="from-amber-400 to-orange-600" value={counts.recent} label={L('Aktif 24 jam', 'Active 24 h')} hint={L('termasuk yang online', 'including those online')} />
+        <StatCard icon={Users} gradient="from-indigo-500 to-violet-600" value={counts.total} label={L('Terdaftar', 'Registered')} hint={L('pernah login (30 hari)', 'signed in before (30 days)')} />
       </div>
 
       <Glass className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <TextInput className="pl-10" value={query} placeholder="Cari nama anggota..." onChange={(e) => setQuery(e.target.value)} />
+            <TextInput className="pl-10" value={query} placeholder={L('Cari nama anggota...', 'Search member name...')} onChange={(e) => setQuery(e.target.value)} />
           </div>
           <Segmented
             options={[
-              { id: 'all', label: `Semua (${counts.total})` },
+              { id: 'all', label: `${L('Semua', 'All')} (${counts.total})` },
               { id: 'online', label: `Online (${counts.online})` },
-              { id: 'offline', label: 'Tidak online' }
+              { id: 'offline', label: L('Tidak online', 'Not online') }
             ]}
             value={statusFilter}
             onChange={setStatusFilter}
@@ -129,7 +130,7 @@ export default function MembersView() {
             onClick={() => setRoleFilter('all')}
             className={cx('min-h-10 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-sm font-bold transition', roleFilter === 'all' ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300')}
           >
-            Semua Peran
+            {L('Semua Peran', 'All roles')}
           </button>
           {ROLE_IDS.map((rid) => {
             const meta = ROLE_META[rid];
@@ -145,7 +146,7 @@ export default function MembersView() {
                 )}
               >
                 {Icon && <Icon className="h-4 w-4" />}
-                {meta.label}
+                {tr(meta.label)}
                 <span className={cx('rounded-md px-1.5 text-xs', active ? 'bg-white/25' : 'bg-slate-500/10')}>{counts.byRole[rid] || 0}</span>
               </button>
             );
@@ -154,7 +155,7 @@ export default function MembersView() {
       </Glass>
 
       {filtered.length === 0 ? (
-        <EmptyState>{members.length ? 'Tidak ada anggota yang cocok dengan filter.' : 'Belum ada anggota yang login.'}</EmptyState>
+        <EmptyState>{members.length ? L('Tidak ada anggota yang cocok dengan filter.', 'No members match the filter.') : L('Belum ada anggota yang login.', 'No members have signed in yet.')}</EmptyState>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
           {filtered.map((m) => {
@@ -174,18 +175,22 @@ export default function MembersView() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="truncate text-base font-extrabold text-slate-900 dark:text-white">{m.name}</span>
-                    {isMe && <Pill className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">Anda</Pill>}
-                    {m.roleId === 'koordinator' && <ShieldCheck className="h-4 w-4 text-amber-500" aria-label="Koordinator" />}
+                    {isMe && <Pill className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">{L('Anda', 'You')}</Pill>}
+                    {m.roleId === 'koordinator' && <ShieldCheck className="h-4 w-4 text-amber-500" aria-label={L('Koordinator', 'Coordinator')} />}
                   </div>
-                  <div className="truncate text-sm font-semibold text-slate-500 dark:text-slate-400">{meta.label}</div>
+                  <div className="truncate text-sm font-semibold text-slate-500 dark:text-slate-400">{tr(meta.label)}</div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <Pill className={ui.pill}>{ui.label}</Pill>
+                    <Pill className={ui.pill}>{L(ui.label, ui.en)}</Pill>
                     <span className="text-xs font-semibold text-slate-400">
-                      {m.status === 'online' ? `aktif ${relativeTime(m.lastSeen, now)}` : m.offline ? `keluar ${relativeTime(m.lastSeen, now)}` : `terakhir ${relativeTime(m.lastSeen, now)}`}
+                      {m.status === 'online'
+                        ? `${L('aktif', 'active')} ${relativeTime(m.lastSeen, now)}`
+                        : m.offline
+                        ? `${L('keluar', 'signed out')} ${relativeTime(m.lastSeen, now)}`
+                        : `${L('terakhir', 'last seen')} ${relativeTime(m.lastSeen, now)}`}
                     </span>
                   </div>
                 </div>
-                {isAdmin && !isMe && <IconBtn icon={Trash2} tone="danger" label={`Hapus ${m.name}`} onClick={() => setToRemove(m)} />}
+                {isAdmin && !isMe && <IconBtn icon={Trash2} tone="danger" label={L(`Hapus ${m.name}`, `Remove ${m.name}`)} onClick={() => setToRemove(m)} />}
               </Glass>
             );
           })}
@@ -195,36 +200,41 @@ export default function MembersView() {
       <Inset className="flex items-start gap-3 p-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
         <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-500" />
         <span>
-          Status diperbarui otomatis ±2 menit sekali selama aplikasi terbuka. Anggota yang menutup aplikasi akan berubah menjadi
-          <b> Hari ini</b> setelah 5 menit. {isAdmin && 'Sebagai Koordinator, Anda dapat menghapus anggota dari daftar — sesi mereka langsung berakhir.'}
+          {L(
+            'Status diperbarui otomatis ±2 menit sekali selama aplikasi terbuka. Anggota yang menutup aplikasi akan berubah menjadi',
+            'Status updates automatically about every 2 minutes while the app is open. Members who close the app change to'
+          )}
+          <b> {L('Hari ini', 'Today')}</b> {L('setelah 5 menit.', 'after 5 minutes.')}{' '}
+          {isAdmin && L('Sebagai Koordinator, Anda dapat menghapus anggota dari daftar — sesi mereka langsung berakhir.', 'As Coordinator, you can remove members from the list — their session ends right away.')}
         </span>
       </Inset>
 
-      <Modal open={Boolean(toRemove)} onClose={() => setToRemove(null)} title="Hapus anggota dari tim?" icon={UserX} gradient="from-rose-500 to-red-600">
+      <Modal open={Boolean(toRemove)} onClose={() => setToRemove(null)} title={L('Hapus anggota dari tim?', 'Remove member from the team?')} icon={UserX} gradient="from-rose-500 to-red-600">
         {toRemove && (
           <>
             <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
-              <b>{toRemove.name}</b> ({ROLE_META[toRemove.roleId]?.label}) akan dihapus dari daftar anggota dan <b>otomatis dikeluarkan</b> dari aplikasi
-              dalam ±2 menit.
+              <b>{toRemove.name}</b> ({tr(ROLE_META[toRemove.roleId]?.label)}) {L('akan dihapus dari daftar anggota dan', 'will be removed from the member list and')}{' '}
+              <b>{L('otomatis dikeluarkan', 'automatically signed out')}</b> {L('dari aplikasi dalam ±2 menit.', 'of the app within about 2 minutes.')}
             </p>
             <p className="mt-3 rounded-2xl bg-amber-500/10 p-3 text-sm leading-relaxed text-amber-800 dark:text-amber-200">
-              Ia masih bisa login lagi bila mengetahui PIN perannya{toRemove.roleId === 'peserta' ? ' (peran Peserta saat ini terbuka tanpa PIN)' : ''}. Untuk memblokir
-              sepenuhnya, ganti PIN peran tersebut di Admin Studio › PIN & Akses.
+              {L('Ia masih bisa login lagi bila mengetahui PIN perannya', 'They can still sign in again if they know their role PIN')}
+              {toRemove.roleId === 'peserta' ? L(' (peran Peserta saat ini terbuka tanpa PIN)', ' (the Participant role is currently open without a PIN)') : ''}
+              {L('. Untuk memblokir sepenuhnya, ganti PIN peran tersebut di Admin Studio › PIN & Akses.', '. To block them completely, change that role’s PIN in Admin Studio › PIN & access.')}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
               <Btn variant="ghost" onClick={() => setToRemove(null)}>
-                Batal
+                {L('Batal', 'Cancel')}
               </Btn>
               <Btn
                 variant="danger"
                 icon={UserX}
                 onClick={() => {
                   store.removeMember(toRemove.key, toRemove.name);
-                  toast(`${toRemove.name} dihapus dari daftar anggota.`);
+                  toast(L(`${toRemove.name} dihapus dari daftar anggota.`, `${toRemove.name} removed from the member list.`));
                   setToRemove(null);
                 }}
               >
-                Ya, Hapus
+                {L('Ya, Hapus', 'Yes, remove')}
               </Btn>
             </div>
           </>

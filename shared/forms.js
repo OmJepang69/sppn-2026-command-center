@@ -173,11 +173,13 @@ const cleanText = (v, max) =>
     .trim()
     .slice(0, max);
 
+// message = Indonesia (bawaan); en = English (dipakai bila klien meminta bahasa Inggris)
 export class FormError extends Error {
-  constructor(message, field) {
+  constructor(message, field, en) {
     super(message);
     this.status = 400;
     this.field = field;
+    if (en) this.en = en;
   }
 }
 
@@ -192,32 +194,32 @@ export function validateInterest(input, formRaw, year = new Date().getFullYear()
   const wa = form.waMode === 'hidden' ? '' : String(d.wa ?? '').replace(/\D/g, '').replace(/^0/, '62');
   const coEligible = form.co.enabled && opt && form.co.eligible.includes(opt.id);
   const joinCO = Boolean(coEligible && d.joinCO === true);
-  if (name.length < 2) throw new FormError('Nama lengkap minimal 2 huruf.', 'name');
-  if (local.length < 2) throw new FormError(`${form.labels.local} wajib diisi.`, 'local');
-  if (!gender) throw new FormError('Pilih Saudara atau Saudari.', 'gender');
-  if (!opt) throw new FormError(`Pilih ${form.labels.education.toLowerCase()}.`, 'education');
+  if (name.length < 2) throw new FormError('Nama lengkap minimal 2 huruf.', 'name', 'Full name must be at least 2 letters.');
+  if (local.length < 2) throw new FormError(`${form.labels.local} wajib diisi.`, 'local', `${form.labels.local} is required.`);
+  if (!gender) throw new FormError('Pilih Saudara atau Saudari.', 'gender', 'Choose Brother or Sister.');
+  if (!opt) throw new FormError(`Pilih ${form.labels.education.toLowerCase()}.`, 'education', `Please choose: ${form.labels.education}.`);
   if (!Number.isInteger(trainingYear) || trainingYear < year || trainingYear > year + form.yearSpan) {
-    throw new FormError(`Tahun masuk pelatihan harus antara ${year} dan ${year + form.yearSpan}.`, 'trainingYear');
+    throw new FormError(`Tahun masuk pelatihan harus antara ${year} dan ${year + form.yearSpan}.`, 'trainingYear', `Training start year must be between ${year} and ${year + form.yearSpan}.`);
   }
-  if (wa && (wa.length < 9 || wa.length > 15)) throw new FormError('Nomor WhatsApp tidak valid.', 'wa');
-  if (!wa && form.waMode === 'required') throw new FormError('Nomor WhatsApp wajib diisi.', 'wa');
-  if (joinCO && !wa) throw new FormError(`Nomor WhatsApp wajib diisi untuk bergabung dengan ${form.co.title}.`, 'wa');
+  if (wa && (wa.length < 9 || wa.length > 15)) throw new FormError('Nomor WhatsApp tidak valid.', 'wa', 'WhatsApp number is not valid.');
+  if (!wa && form.waMode === 'required') throw new FormError('Nomor WhatsApp wajib diisi.', 'wa', 'WhatsApp number is required.');
+  if (joinCO && !wa) throw new FormError(`Nomor WhatsApp wajib diisi untuk bergabung dengan ${form.co.title}.`, 'wa', `A WhatsApp number is required to join ${form.co.title}.`);
   const rawAnswers = d.answers && typeof d.answers === 'object' ? d.answers : {};
   const answers = {};
   for (const q of form.questions) {
     let v = rawAnswers[q.id];
     if (q.type === 'checkbox') {
       v = v === true;
-      if (q.required && !v) throw new FormError(`"${q.label}" wajib dicentang.`, `q_${q.id}`);
+      if (q.required && !v) throw new FormError(`"${q.label}" wajib dicentang.`, `q_${q.id}`, `"${q.label}" must be checked.`);
       if (v) answers[q.id] = true;
       continue;
     }
     v = cleanText(v, q.type === 'textarea' ? 1000 : 200);
-    if (q.type === 'select' && v && !q.options.includes(v)) throw new FormError(`Pilihan "${q.label}" tidak valid.`, `q_${q.id}`);
-    if (q.required && !v) throw new FormError(`"${q.label}" wajib diisi.`, `q_${q.id}`);
+    if (q.type === 'select' && v && !q.options.includes(v)) throw new FormError(`Pilihan "${q.label}" tidak valid.`, `q_${q.id}`, `Invalid choice for "${q.label}".`);
+    if (q.required && !v) throw new FormError(`"${q.label}" wajib diisi.`, `q_${q.id}`, `"${q.label}" is required.`);
     if (v) answers[q.id] = v;
   }
-  if (d.consent !== true) throw new FormError('Persetujuan pengiriman data wajib dicentang.', 'consent');
+  if (d.consent !== true) throw new FormError('Persetujuan pengiriman data wajib dicentang.', 'consent', 'You must agree to send your data.');
   return { name, local, gender, education: opt.id, educationLabel: opt.label, trainingYear, wa, joinCO, answers };
 }
 

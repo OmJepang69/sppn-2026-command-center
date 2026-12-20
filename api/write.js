@@ -26,6 +26,7 @@ import {
 } from './_lib/core.js';
 import { migrateTeamData, pruneTeamData, writePresence } from './_lib/team.js';
 import { normPrayer, normInterestForm } from '../shared/forms.js';
+import { msg, errMsg, ROLE_LABELS_EN } from './_lib/i18n.js';
 
 // Bagian berkonfigurasi: disimpan dalam bentuk yang sudah dinormalisasi (sumber kebenaran sama dengan klien)
 const SECTION_NORMALIZERS = { prayer: normPrayer, interestForm: normInterestForm };
@@ -42,8 +43,8 @@ function rateLimited(memberKey) {
   return list.length > 240;
 }
 
-function fail(status, message) {
-  return Object.assign(new Error(message), { status });
+function fail(status, message, en) {
+  return Object.assign(new Error(message), { status, en });
 }
 
 async function housekeeping(secure) {
@@ -67,12 +68,12 @@ export default async function handler(req, res) {
     } catch {
       // dicoba lagi pada permintaan berikutnya
     }
-    if (rateLimited(session.mk)) return send(res, 429, { error: 'Terlalu banyak perubahan dalam 1 menit. Tunggu sebentar.' });
+    if (rateLimited(session.mk)) return send(res, 429, { error: msg(req, 'Terlalu banyak perubahan dalam 1 menit. Tunggu sebentar.', 'Too many changes in 1 minute. Please wait a moment.') });
 
     const body = await readJsonBody(req);
     const ops = Array.isArray(body.ops) ? body.ops : [];
-    if (!ops.length) return send(res, 400, { error: 'Tidak ada perubahan.' });
-    if (ops.length > MAX_OPS) return send(res, 400, { error: 'Terlalu banyak perubahan dalam satu kiriman.' });
+    if (!ops.length) return send(res, 400, { error: msg(req, 'Tidak ada perubahan.', 'No changes.') });
+    if (ops.length > MAX_OPS) return send(res, 400, { error: msg(req, 'Terlalu banyak perubahan dalam satu kiriman.', 'Too many changes in one submission.') });
 
     const now = Date.now();
     const patch = {};
@@ -89,8 +90,8 @@ export default async function handler(req, res) {
 
       // 0) Koordinator membersihkan seluruh log aktivitas
       if (path === 'activity') {
-        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat membersihkan log aktivitas.');
-        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.');
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat membersihkan log aktivitas.', 'Only the Coordinator can clear the activity log.');
+        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.', 'Activity log entries can only be deleted.');
         clearActivity = true;
         continue;
       }
@@ -98,7 +99,7 @@ export default async function handler(req, res) {
       // 1) Bagian utama (event, schedule, ministry/*, hymnsPpt, dll.)
       if (SECTION_KEYS.includes(path)) {
         if (!canEditSection(session.r, path)) {
-          throw fail(403, `Peran ${ROLE_LABELS[session.r]} tidak berhak mengubah bagian ini.`);
+          throw fail(403, `Peran ${ROLE_LABELS[session.r]} tidak berhak mengubah bagian ini.`, `The ${ROLE_LABELS_EN[session.r] || ROLE_LABELS[session.r]} role cannot change this section.`);
         }
         let value = sanitizeValue(op.value);
         if (SECTION_NORMALIZERS[path] && value && typeof value === 'object' && !Array.isArray(value)) value = SECTION_NORMALIZERS[path](value);
@@ -109,24 +110,24 @@ export default async function handler(req, res) {
       }
 
       const [root, key, ...rest] = path.split('/');
-      if (rest.length || !isSafeKey(key)) throw fail(400, 'Path tidak valid.');
+      if (rest.length || !isSafeKey(key)) throw fail(400, 'Path tidak valid.', 'Invalid path.');
 
       // 2) Log pendampingan pemuda (data pribadi pemuda) → disimpan di node PRIVAT.
       //    Tim pelayanan boleh menambah; ubah/hapus hanya pemilik/koordinator.
       if (root === 'shepherdingLogs') {
-        if (isLimitedRole(session.r)) throw fail(403, 'Log pendampingan khusus tim pelayanan.');
+        if (isLimitedRole(session.r)) throw fail(403, 'Log pendampingan khusus tim pelayanan.', 'The shepherding log is only for the serving team.');
         const existing = await fbGet(`${SHEPHERD_PATH}/${key}`);
         if (op.value === null) {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
-            throw fail(403, 'Hanya pencatat atau Koordinator yang dapat menghapus log ini.');
+            throw fail(403, 'Hanya pencatat atau Koordinator yang dapat menghapus log ini.', 'Only the person who wrote it or the Coordinator can delete this log.');
           }
           privatePatch[`shepherding/${key}`] = null;
         } else {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
-            throw fail(403, 'Log ini milik anggota lain.');
+            throw fail(403, 'Log ini milik anggota lain.', 'This log belongs to another member.');
           }
           const v = sanitizeValue(op.value) || {};
-          if (!String(v.name || '').trim()) throw fail(400, 'Nama pemuda wajib diisi.');
+          if (!String(v.name || '').trim()) throw fail(400, 'Nama pemuda wajib diisi.', 'Youth name is required.');
           privatePatch[`shepherding/${key}`] = {
             id: key,
             name: String(v.name || '').slice(0, 80),
@@ -148,8 +149,8 @@ export default async function handler(req, res) {
           customMenusCache = Array.isArray(wrapped?.v) ? wrapped.v : Object.values(wrapped?.v || {});
         }
         const menu = customMenusCache.find((m) => m && m.id === key);
-        if (!menu) throw fail(404, 'Menu kustom tidak ditemukan.');
-        if (!canEditCustomMenuState(session.r, menu)) throw fail(403, 'Peran Anda tidak berhak mengisi checklist tim ini.');
+        if (!menu) throw fail(404, 'Menu kustom tidak ditemukan.', 'Custom menu not found.');
+        if (!canEditCustomMenuState(session.r, menu)) throw fail(403, 'Peran Anda tidak berhak mengisi checklist tim ini.', 'Your role cannot fill in this team checklist.');
         const v = sanitizeValue(op.value) || {};
         const clean = {};
         for (const [itemKey, checked] of Object.entries(v)) {
@@ -162,7 +163,7 @@ export default async function handler(req, res) {
 
       // 4) Kehadiran (presence) — hanya untuk diri sendiri. value false = keluar (logout)
       if (root === 'presence') {
-        if (key !== session.mk) throw fail(403, 'Presence hanya untuk sesi sendiri.');
+        if (key !== session.mk) throw fail(403, 'Presence hanya untuk sesi sendiri.', 'Presence is only for your own session.');
         if (isLimitedRole(session.r)) continue; // daftar anggota khusus tim
         presenceOp = op.value === false ? 'offline' : 'online';
         continue;
@@ -170,8 +171,8 @@ export default async function handler(req, res) {
 
       // 5) Hapus satu log aktivitas (Koordinator)
       if (root === 'activity') {
-        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus log aktivitas.');
-        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.');
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus log aktivitas.', 'Only the Coordinator can delete activity logs.');
+        if (op.value !== null) throw fail(400, 'Log aktivitas hanya dapat dihapus.', 'Activity log entries can only be deleted.');
         privatePatch[`activity/${key}`] = null;
         teamChanged = true;
         continue;
@@ -179,16 +180,16 @@ export default async function handler(req, res) {
 
       // 6) Hapus anggota terdaftar (Koordinator) + cabut sesinya
       if (root === 'members') {
-        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus anggota.');
-        if (op.value !== null) throw fail(400, 'Anggota hanya dapat dihapus.');
-        if (key === session.mk) throw fail(400, 'Anda tidak dapat menghapus diri sendiri.');
+        if (!isAdmin) throw fail(403, 'Hanya Koordinator yang dapat menghapus anggota.', 'Only the Coordinator can remove members.');
+        if (op.value !== null) throw fail(400, 'Anggota hanya dapat dihapus.', 'Members can only be removed.');
+        if (key === session.mk) throw fail(400, 'Anda tidak dapat menghapus diri sendiri.', 'You cannot remove yourself.');
         privatePatch[`presence/${key}`] = null;
         revokes.push(key);
         teamChanged = true;
         continue;
       }
 
-      throw fail(400, `Path "${path}" tidak dikenal.`);
+      throw fail(400, `Path "${path}" tidak dikenal.`, `Unknown path "${path}".`);
     }
 
     let noteEntry = null;
@@ -218,6 +219,6 @@ export default async function handler(req, res) {
     if (Math.random() < 0.12) await housekeeping(secure);
     return send(res, 200, { ok: true, at: now });
   } catch (err) {
-    return send(res, err.status || 500, { error: err.status ? err.message : 'Server gagal menyimpan perubahan.' });
+    return send(res, err.status || 500, { error: err.status ? errMsg(req, err) : msg(req, 'Server gagal menyimpan perubahan.', 'The server could not save the changes.') });
   }
 }
