@@ -72,7 +72,7 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
           </Select>
         </Field>
         <div className="sm:col-span-2">
-          <BusOnlyToggle id="agenda-busonly" checked={draft.busOnly} onChange={(v) => set('busOnly', v)} />
+          <BusOnlyToggle id="agenda-busonly" checked={draft.busOnly} onChange={(v) => set('busOnly', v)} leg={draft.busLeg} onLeg={(v) => set('busLeg', v)} />
         </div>
         <Field label="Kategori">
           <Select value={draft.category} onChange={(e) => set('category', e.target.value)}>
@@ -270,7 +270,7 @@ export function ScheduleView() {
                     {st === 'active' && <Pill className="bg-amber-500 text-white">BERJALAN</Pill>}
                     {!isPeserta && item.audience === 'team' && <Pill className="bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
                     {!isPeserta && item.audience === 'peserta' && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Versi Peserta</Pill>}
-                    {item.busOnly && <BusOnlyBadge />}
+                    {item.busOnly && <BusOnlyBadge leg={item.busLeg} />}
                   </div>
                   <h3 className={cx('mt-1.5 text-base font-extrabold text-slate-900 dark:text-white sm:text-lg', st === 'done' && 'line-through')}>{item.title}</h3>
                   {item.detail && (

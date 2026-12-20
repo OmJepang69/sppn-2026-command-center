@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, Bus, MapPin, ArrowRight, Users } from 'lucide-react';
+import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, ArrowRight, Users } from 'lucide-react';
 import { ROLE_ICONS } from '../components/icons.js';
 import { Glass, GradIcon, Btn, TextInput, Field, Pill } from '../components/ui.jsx';
 import { TEAM_ROLES } from '../data/defaults.js';
 import { cx, readLocal, writeLocal } from '../lib/utils.js';
+import { BusGroupChoice, BUS_QUESTION } from '../components/BusFinder.jsx';
 
 export const LS_ENTRY = 'sppn_v3_entry';
 const TEAM_ONLY = TEAM_ROLES.filter((r) => r.id !== 'peserta');
@@ -47,41 +48,6 @@ function ModePill({ store }) {
   );
 }
 
-function BusChoice({ value, onChange }) {
-  const opts = [
-    ['jakarta', 'Ya, ikut rombongan bus', 'Berangkat bersama bus panitia dari Jakarta (24 Des) & pulang dengan bus (26 Des).', Bus],
-    ['other', 'Tidak', 'Berangkat sendiri / dari kota lain. Info bus Jakarta tidak ditampilkan.', MapPin]
-  ];
-  return (
-    <div role="radiogroup" aria-label="Rombongan bus dari Jakarta" className="grid gap-2.5 sm:grid-cols-2">
-      {opts.map(([id, title, desc, Icon]) => {
-        const active = value === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(id)}
-            className={cx(
-              'flex items-start gap-3 rounded-2xl border p-3.5 text-left transition',
-              active ? 'border-transparent bg-orange-500/10 ring-4 ring-orange-500/30' : 'border-slate-200/80 bg-white/50 hover:border-orange-300 dark:border-white/10 dark:bg-white/5'
-            )}
-          >
-            <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', active ? 'bg-gradient-to-br from-amber-400 to-orange-600 text-white' : 'bg-slate-500/10 text-slate-500')}>
-              <Icon className="h-5 w-5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-[15px] font-extrabold text-slate-900 dark:text-white">{title}</span>
-              <span className="block text-sm leading-snug text-slate-500 dark:text-slate-400">{desc}</span>
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 // ---------------- Panel khusus PESERTA (tanpa daftar peran tim/panitia) ----------------
 function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
   const [fromQr] = useState(() => /^#\/?ftti/.test(window.location.hash || ''));
@@ -97,7 +63,7 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
     e.preventDefault();
     setError('');
     if (name.trim().length < 2) return setError('Tulis nama lengkap Anda (minimal 2 huruf).');
-    if (!bus) return setError('Pilih apakah Anda berangkat dengan rombongan bus dari Jakarta.');
+    if (!bus) return setError('Pilih apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang).');
     setBusy(true);
     const res = await store.login({ roleId: 'peserta', name, pin });
     setBusy(false);
@@ -133,8 +99,8 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
             <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder="mis. Sdra. Yohanes Wijaya" minLength={2} />
           </Field>
           <div>
-            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">2. Apakah Anda berangkat dengan rombongan bus dari Jakarta?</div>
-            <BusChoice value={bus} onChange={(v) => { setBus(v); setError(''); }} />
+            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">2. {BUS_QUESTION}</div>
+            <BusGroupChoice value={bus} onChange={(v) => { setBus(v); setError(''); }} />
           </div>
           {needsPin && (
             <Field label="3. Kode Masuk Peserta">

@@ -7,10 +7,10 @@ import {
 import { useApp } from '../context.js';
 import { Glass, GradIcon, Btn, CardHeader, Pill } from '../components/ui.jsx';
 import RichText from '../components/RichText.jsx';
-import BusFinder, { BusGroupAsk } from '../components/BusFinder.jsx';
+import BusFinder, { BusGroupAsk, BusGroupStatus } from '../components/BusFinder.jsx';
 import { useTick } from '../components/ActivityFeed.jsx';
 import { Countdown, ProfileCard, PrayerCard } from './HomeView.jsx';
-import { nextAgendaByTime } from '../lib/audience.js';
+import { nextAgendaByTime, BUS_GROUPS, busLegs, ridesBus } from '../lib/audience.js';
 import { cx } from '../lib/utils.js';
 
 const KEY_RULES = [
@@ -28,6 +28,7 @@ export default function PesertaHome() {
   const next = useMemo(() => nextAgendaByTime(shared.schedule, event.days, now), [shared.schedule, event.days, now]);
   const interest = personal.interest;
   const busGroup = personal.busGroup;
+  const rides = ridesBus(busGroup);
   const arrive = shared.schedule.find((s) => /tiba di hall 1/i.test(s.title));
 
   const quick = [
@@ -139,26 +140,30 @@ export default function PesertaHome() {
           <CardHeader
             icon={Bus}
             gradient="from-emerald-400 to-teal-600"
-            title={busGroup === 'jakarta' ? 'Bus Saya & Lokasi' : 'Perjalanan & Lokasi'}
-            subtitle={busGroup === 'jakarta' ? 'Rombongan bus Jakarta ⇄ Bandung • 24–26 Des' : 'Hall 1 Bandung • 24–26 Desember 2026'}
+            title={rides ? 'Bus Saya & Lokasi' : 'Perjalanan & Lokasi'}
+            subtitle={rides ? `Bus rombongan Jakarta • ${BUS_GROUPS[busGroup].short}` : 'Hall 1 Bandung • 24–26 Desember 2026'}
           />
-          {busGroup === 'jakarta' ? (
+          {rides ? (
             <>
               <BusFinder className="mt-4" />
-              {transport.note && (
+              {!busLegs(busGroup).includes('depart') && (
+                <p className="mt-3 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+                  Berangkat mandiri: mohon tiba di Hall 1 Bandung <b>{arrive?.time || 's.d. 16.00'} WIB (24 Des)</b> untuk daftar ulang.
+                </p>
+              )}
+              {transport.note && busLegs(busGroup).includes('depart') && (
                 <div className="mt-3 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2.5 text-sm leading-relaxed text-amber-900 dark:text-amber-200">
                   <RichText text={transport.note} />
                 </div>
               )}
+              <BusGroupStatus className="mt-3" />
             </>
           ) : busGroup === 'other' ? (
             <div className="mt-4 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
               <p>
-                Anda berangkat <b>mandiri / dari kota lain</b>. Mohon tiba di Hall 1 Bandung <b>{arrive?.time || 's.d. 16.00'} WIB (24 Des)</b> untuk daftar ulang.
+                Anda berangkat & pulang <b>mandiri</b>. Mohon tiba di Hall 1 Bandung <b>{arrive?.time || 's.d. 16.00'} WIB (24 Des)</b> untuk daftar ulang.
               </p>
-              <button type="button" onClick={() => update('busGroup', 'jakarta')} className="text-sm font-bold text-orange-600 underline-offset-4 hover:underline dark:text-orange-300">
-                Ternyata ikut rombongan bus dari Jakarta? Tampilkan info bus
-              </button>
+              <BusGroupStatus />
             </div>
           ) : (
             <BusGroupAsk className="mt-4" />
@@ -172,7 +177,7 @@ export default function PesertaHome() {
             </span>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            {busGroup === 'jakarta' && transport.busLink && (
+            {rides && transport.busLink && (
               <a
                 href={transport.busLink}
                 target="_blank"

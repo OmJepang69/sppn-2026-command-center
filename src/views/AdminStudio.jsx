@@ -115,7 +115,7 @@ function EventTab() {
                     <option value="team">Khusus tim pelayanan</option>
                   </Select>
                   <div className="sm:col-span-2">
-                    <BusOnlyToggle id={`cd-busonly-${c.id}`} checked={c.busOnly} onChange={(v) => patch({ busOnly: v })} />
+                    <BusOnlyToggle id={`cd-busonly-${c.id}`} checked={c.busOnly} onChange={(v) => patch({ busOnly: v })} leg={c.busLeg} onLeg={(v) => patch({ busLeg: v })} />
                   </div>
                 </div>
               )}

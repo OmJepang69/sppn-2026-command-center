@@ -52,7 +52,7 @@ export function Countdown({ event, personal, update }) {
       )}
       <div className="mt-2 text-xs font-semibold text-white/75">
         {current.info}
-        {current.busOnly && ' • khusus rombongan bus dari Jakarta'}
+        {current.busOnly && ` • khusus rombongan bus Jakarta${current.busLeg === 'return' ? ' (pulang)' : current.busLeg === 'depart' ? ' (berangkat)' : ''}`}
       </div>
     </div>
   );
@@ -197,8 +197,8 @@ export function ProfileCard({ className = '' }) {
             <Field label="No. Kamar">
               <TextInput placeholder="cth: 204" value={personal.profile.roomNumber} onChange={(e) => update('profile.roomNumber', e.target.value)} />
             </Field>
-            <Field label="No. Bus">
-              <TextInput placeholder="cth: Bus 3" value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
+            <Field label="No. Bus" hint={personal.myBus?.bus && personal.profile.busNumber === personal.myBus.bus ? 'Terisi otomatis dari “Bus Saya”.' : undefined}>
+              <TextInput placeholder="cth: Bus A" value={personal.profile.busNumber} onChange={(e) => update('profile.busNumber', e.target.value)} />
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2.5 pt-1">

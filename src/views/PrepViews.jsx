@@ -10,7 +10,8 @@ import {
   Glass, Inset, Btn, IconBtn, CardHeader, Pill, TextInput, TextArea, Select, Field, CheckRow, EditToggle, ListEditor, StringListEditor, Progress, EmptyState, CommitInput,
   BusOnlyBadge, BusOnlyToggle
 } from '../components/ui.jsx';
-import BusFinder, { BusGroupAsk } from '../components/BusFinder.jsx';
+import BusFinder, { BusGroupStatus } from '../components/BusFinder.jsx';
+import { ridesBus } from '../lib/audience.js';
 import { DEFAULT_BUS_SHEETS } from '../../shared/bus.js';
 import { cx, uid, copyToClipboard, waDigits, telHref } from '../lib/utils.js';
 import { isSafeUrl } from '../../shared/permissions.js';
@@ -340,27 +341,14 @@ export function TransportView() {
           icon={Bus}
           gradient="from-amber-400 to-orange-600"
           title={isPeserta ? 'Bus Saya' : 'Cari Pembagian Bus Peserta'}
-          subtitle={isPeserta ? 'Khusus yang berangkat dengan rombongan bus dari Jakarta' : 'Dari spreadsheet panitia • hanya nama, hall & bus'}
+          subtitle={isPeserta ? 'Khusus yang ikut bus rombongan Jakarta (berangkat dan/atau pulang)' : 'Dari spreadsheet panitia • hanya nama, hall & bus'}
         />
-        {!isPeserta || busGroup === 'jakarta' ? (
-          <>
-            <BusFinder className="mt-4" />
-            {isPeserta && (
-              <button type="button" onClick={() => update('busGroup', 'other')} className="mt-3 text-sm font-semibold text-slate-500 underline-offset-4 hover:underline dark:text-slate-400">
-                Saya tidak ikut rombongan bus Jakarta
-              </button>
-            )}
-          </>
-        ) : busGroup === 'other' ? (
-          <div className="mt-4 space-y-2 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
-            <p>Anda tercatat <b>tidak ikut</b> rombongan bus dari Jakarta, sehingga jadwal & info bus tersebut disembunyikan.</p>
-            <Btn size="sm" variant="warning" icon={Bus} onClick={() => update('busGroup', 'jakarta')}>
-              Saya ikut rombongan bus
-            </Btn>
-          </div>
-        ) : (
-          <BusGroupAsk className="mt-4" />
-        )}
+        {!isPeserta || ridesBus(busGroup) ? <BusFinder className="mt-4" /> : busGroup === 'other' ? (
+          <p className="mt-4 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300">
+            Anda tercatat <b>tidak ikut</b> bus rombongan Jakarta, sehingga jadwal & info bus tersebut disembunyikan.
+          </p>
+        ) : null}
+        {isPeserta && <BusGroupStatus className="mt-3" />}
       </Glass>
 
       {/* BUS */}
@@ -406,7 +394,7 @@ export function TransportView() {
                     <option value="all">Tampil untuk semua (tim + peserta)</option>
                     <option value="team">Khusus tim pelayanan</option>
                   </Select>
-                  <BusOnlyToggle id={`busonly-${k.id}`} checked={k.busOnly} onChange={(v) => patch({ busOnly: v })} />
+                  <BusOnlyToggle id={`busonly-${k.id}`} checked={k.busOnly} onChange={(v) => patch({ busOnly: v })} leg={k.busLeg} onLeg={(v) => patch({ busLeg: v })} />
                   <TextArea rows={3} value={k.lines.join('\n')} placeholder="Satu baris per poin" onChange={(e) => patch({ lines: e.target.value.split('\n') })} />
                 </>
               )}
@@ -446,7 +434,7 @@ export function TransportView() {
                     </span>
                     <div className={cx('min-w-0 flex-1 text-[15px] font-black leading-snug', TONES[k.tone] || TONES.sky)}>{k.title}</div>
                     {!isPeserta && k.audience === 'team' && <Pill className="shrink-0 bg-violet-500/15 text-violet-700 dark:text-violet-300">Khusus Tim</Pill>}
-                    {k.busOnly && <BusOnlyBadge className="shrink-0" />}
+                    {k.busOnly && <BusOnlyBadge className="shrink-0" leg={k.busLeg} />}
                   </div>
                   <ol className="relative mx-4 mb-4 mt-3 space-y-2.5 border-l-2 border-dashed border-slate-300/70 pl-5 dark:border-white/15">
                     {k.lines.map((l, i) => {

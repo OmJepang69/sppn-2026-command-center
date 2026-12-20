@@ -9,10 +9,27 @@ export function scheduleFor(list, view) {
   return list.filter((s) => (view === 'peserta' ? s.audience !== 'team' : s.audience !== 'peserta'));
 }
 
-// busGroup: 'jakarta' | 'other' | '' — yang TIDAK ikut rombongan bus Jakarta tidak melihat info bus tersebut
+// Pilihan peserta terkait bus rombongan Jakarta. legs = perjalanan yang memakai bus panitia.
+export const BUS_GROUPS = {
+  jakarta: { label: 'Pergi & pulang dengan bus', short: 'Pergi & pulang', legs: ['depart', 'return'] },
+  depart: { label: 'Hanya berangkat dengan bus', short: 'Hanya berangkat', legs: ['depart'] },
+  return: { label: 'Hanya pulang dengan bus', short: 'Hanya pulang', legs: ['return'] },
+  other: { label: 'Tidak ikut bus rombongan', short: 'Tidak ikut bus', legs: [] }
+};
+export const ridesBus = (g) => Boolean(BUS_GROUPS[g]?.legs.length);
+export const busLegs = (g) => BUS_GROUPS[g]?.legs || ['depart', 'return'];
+
+// Item bertanda busOnly hanya tampil bila perjalanannya (busLeg) dipakai peserta.
+// busLeg 'both' = berlaku untuk berangkat & pulang. Belum memilih (busGroup '') = tampil semua.
+export function busItemVisible(item, busGroup) {
+  if (!item?.busOnly || !busGroup) return true;
+  const legs = busLegs(busGroup);
+  if (!legs.length) return false;
+  return !item.busLeg || item.busLeg === 'both' || legs.includes(item.busLeg);
+}
+
 export function filterForPeserta(shared, { busGroup = '' } = {}) {
-  const noBus = busGroup === 'other';
-  const keepBus = (x) => !(noBus && x.busOnly);
+  const keepBus = (x) => busItemVisible(x, busGroup);
   const schedule = scheduleFor(shared.schedule, 'peserta').filter(keepBus);
   const usedDays = new Set(schedule.map((s) => s.day));
   const countdowns = shared.event.countdowns.filter((c) => c.audience !== 'team' && keepBus(c));

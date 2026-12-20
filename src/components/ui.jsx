@@ -373,22 +373,32 @@ export function useDraft(source, open) {
 }
 
 // ---------------- Penanda "khusus rombongan bus dari Jakarta" ----------------
-export function BusOnlyBadge({ className = '' }) {
+const LEG_BADGE = { depart: 'Bus Jakarta • Berangkat', return: 'Bus Jakarta • Pulang' };
+export function BusOnlyBadge({ className = '', leg = '' }) {
   return (
     <Pill className={cx('bg-orange-500/15 text-orange-700 dark:text-orange-300', className)}>
-      <Bus className="h-3.5 w-3.5" /> Rombongan Bus Jakarta
+      <Bus className="h-3.5 w-3.5" /> {LEG_BADGE[leg] || 'Rombongan Bus Jakarta'}
     </Pill>
   );
 }
 
-export function BusOnlyToggle({ checked, onChange, id }) {
+export function BusOnlyToggle({ checked, onChange, id, leg = '', onLeg }) {
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 py-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
-      <input id={id} type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500" />
-      <span>
-        Khusus rombongan bus dari Jakarta
-        <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Disembunyikan untuk peserta yang menjawab “tidak” ikut rombongan bus.</span>
-      </span>
-    </label>
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 py-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        <input id={id} type="checkbox" checked={Boolean(checked)} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500" />
+        <span>
+          Khusus rombongan bus dari Jakarta
+          <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Disembunyikan untuk peserta yang tidak memakai bus pada perjalanan ini.</span>
+        </span>
+      </label>
+      {checked && onLeg && (
+        <Select className="ml-6 w-auto" value={leg || 'both'} onChange={(e) => onLeg(e.target.value)} aria-label="Perjalanan bus">
+          <option value="both">Berangkat & pulang</option>
+          <option value="depart">Hanya keberangkatan (24 Des)</option>
+          <option value="return">Hanya kepulangan (26 Des)</option>
+        </Select>
+      )}
+    </div>
   );
 }

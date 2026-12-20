@@ -50,6 +50,9 @@ function normAudience(v, fallback = 'all', allowPeserta = false) {
   return fallback;
 }
 
+// Perjalanan bus: 'depart' (berangkat) | 'return' (pulang) | 'both' (keduanya). Data lama tanpa nilai ditebak dari hari.
+const normLeg = (v, fallback = 'both') => (v === 'depart' || v === 'return' || v === 'both' ? v : fallback);
+
 // ---------- Normalisasi per bagian ----------
 
 function normEvent(v) {
@@ -62,7 +65,8 @@ function normEvent(v) {
     info: str(c.info),
     audience: normAudience(c.audience, c.id === 'kloter1' || c.id === 'kloter2' || /ftti|kloter|hall 3/i.test(str(c.label)) ? 'team' : 'all'),
     // data lama tanpa penanda: countdown 'bus' = kumpul bus rombongan Jakarta
-    busOnly: c.busOnly === undefined ? c.id === 'bus' : c.busOnly === true
+    busOnly: c.busOnly === undefined ? c.id === 'bus' : c.busOnly === true,
+    busLeg: normLeg(c.busLeg, c.id === 'bus' ? 'depart' : 'both')
   }));
   const teams = toArray(e.sportHallTeams).map((t) => str(t)).filter(Boolean);
   return {
@@ -198,7 +202,8 @@ export function normalizeShared(doc) {
       linkedBerita: Number(s.linkedBerita) || null,
       linkedHymns: toArray(s.linkedHymns).map((x) => str(x)),
       audience: normAudience(s.audience, str(s.day) === 'pra' ? 'team' : 'all', true),
-      busOnly: s.busOnly === true
+      busOnly: s.busOnly === true,
+      busLeg: normLeg(s.busLeg, s.busOnly === true && str(s.day) === '26' ? 'return' : s.busOnly === true && str(s.day) === '24' ? 'depart' : 'both')
     })),
     packing: toArray(unwrap(d.packing, DEFAULT_SHARED.packing, 'array')).map((p, i) => ({
       id: str(p.id, `p${i}`),
@@ -225,6 +230,7 @@ export function normalizeShared(doc) {
         tone: str(k.tone, 'sky'),
         audience: normAudience(k.audience, /ftti|kloter/i.test(str(k.title)) ? 'team' : 'all'),
         busOnly: k.busOnly === true,
+        busLeg: normLeg(k.busLeg, 'both'),
         lines: toArray(k.lines).map((l) => str(l))
       }))
     },

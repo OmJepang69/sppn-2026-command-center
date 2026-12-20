@@ -3,37 +3,103 @@
 // titik kumpul, PIC, keterangan, serta jadwal berangkat (24 Des) & pulang (26 Des).
 // Server hanya mengirim nama, hall & bus — nomor telepon tidak pernah dikirim.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Search, Loader2, MapPin, UserRound, Clock, RefreshCw, ChevronDown, Info, CheckCircle2 } from 'lucide-react';
+import { Bus, Search, Loader2, MapPin, UserRound, Clock, RefreshCw, ChevronDown, Info, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Btn, TextInput, Inset, Pill } from './ui.jsx';
 import { cx } from '../lib/utils.js';
+import { BUS_GROUPS, busLegs } from '../lib/audience.js';
 
 const PHASES = [
-  { day: '24', label: 'Berangkat', sub: 'Jakarta → Bandung' },
-  { day: '26', label: 'Pulang', sub: 'Bandung → Jakarta' }
+  { leg: 'depart', label: 'Berangkat', sub: 'Jakarta → Bandung • 24 Des' },
+  { leg: 'return', label: 'Pulang', sub: 'Bandung → Jakarta • 26 Des' }
 ];
 
-// Pertanyaan singkat bila peserta belum memilih (mis. masuk sebelum fitur ini ada)
+export const BUS_QUESTION = 'Apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang)?';
+
+const CHOICES = [
+  ['jakarta', 'Ya, pergi & pulang', 'Berangkat 24 Des dari Jakarta & pulang 26 Des dengan bus panitia.', Bus],
+  ['depart', 'Hanya berangkat', 'Ke Bandung dengan bus panitia, pulang mandiri.', ArrowRight],
+  ['return', 'Hanya pulang', 'Datang mandiri, pulang dengan bus panitia ke Jakarta.', ArrowLeft],
+  ['other', 'Tidak ikut bus', 'Berangkat & pulang mandiri / dari kota lain. Info bus disembunyikan.', MapPin]
+];
+
+// Pilihan 4 opsi — dipakai di panel masuk peserta, Beranda & menu Bus & Lokasi
+export function BusGroupChoice({ value, onChange, compact = false }) {
+  return (
+    <div role="radiogroup" aria-label="Bus rombongan Jakarta" className="grid gap-2.5 sm:grid-cols-2">
+      {CHOICES.map(([id, title, desc, Icon]) => {
+        const active = value === id;
+        return (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(id)}
+            className={cx(
+              'flex items-start gap-3 rounded-2xl border text-left transition',
+              compact ? 'p-2.5' : 'p-3.5',
+              active ? 'border-transparent bg-orange-500/10 ring-4 ring-orange-500/30' : 'border-slate-200/80 bg-white/50 hover:border-orange-300 dark:border-white/10 dark:bg-white/5'
+            )}
+          >
+            <span className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', active ? 'bg-gradient-to-br from-amber-400 to-orange-600 text-white' : 'bg-slate-500/10 text-slate-500')}>
+              <Icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[15px] font-extrabold text-slate-900 dark:text-white">{title}</span>
+              <span className="block text-sm leading-snug text-slate-500 dark:text-slate-400">{desc}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Pertanyaan bila peserta belum memilih (mis. masuk sebelum fitur ini ada)
 export function BusGroupAsk({ className = '' }) {
   const { update } = useApp();
   return (
     <div className={cx('rounded-2xl border border-orange-400/40 bg-orange-500/5 p-4', className)}>
-      <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">Apakah Anda berangkat dengan rombongan bus dari Jakarta?</div>
-      <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Jawaban dipakai untuk menampilkan jadwal & pembagian bus yang sesuai.</p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        <Btn variant="warning" icon={Bus} onClick={() => update('busGroup', 'jakarta')}>
-          Ya, ikut bus
-        </Btn>
-        <Btn variant="ghost" icon={MapPin} onClick={() => update('busGroup', 'other')}>
-          Tidak
-        </Btn>
+      <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">{BUS_QUESTION}</div>
+      <p className="mb-3 mt-0.5 text-sm text-slate-500 dark:text-slate-400">Jawaban dipakai untuk menampilkan jadwal & pembagian bus yang sesuai.</p>
+      <BusGroupChoice compact value="" onChange={(v) => update('busGroup', v)} />
+    </div>
+  );
+}
+
+// Pilihan saat ini + tombol ubah
+export function BusGroupStatus({ className = '' }) {
+  const { personal, update } = useApp();
+  const [open, setOpen] = useState(false);
+  const g = BUS_GROUPS[personal.busGroup];
+  if (!g) return <BusGroupAsk className={className} />;
+  return (
+    <div className={cx('space-y-2', className)}>
+      <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <span>Pilihan Anda:</span>
+        <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">{g.short}</Pill>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="font-bold text-orange-600 underline-offset-4 hover:underline dark:text-orange-300">
+          {open ? 'Tutup' : 'Ubah'}
+        </button>
       </div>
+      {open && (
+        <BusGroupChoice
+          compact
+          value={personal.busGroup}
+          onChange={(v) => {
+            update('busGroup', v);
+            setOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
 export default function BusFinder({ className = '' }) {
-  const { store, shared, personal, update } = useApp();
+  const { store, shared, personal, update, isPeserta } = useApp();
+  const legs = isPeserta ? busLegs(personal.busGroup) : ['depart', 'return'];
   const myBus = personal.myBus && personal.myBus.bus ? personal.myBus : null;
   const [q, setQ] = useState(() => personal.profile?.name || store.session?.name || '');
   const [busy, setBusy] = useState(false);
@@ -69,6 +135,20 @@ export default function BusFinder({ className = '' }) {
   }, []);
 
   const info = myBus ? buses.find((b) => b.bus === myBus.bus) : null;
+
+  // No. Bus di Kartu Identitas Peserta mengikuti "Bus Saya"
+  useEffect(() => {
+    if (myBus && !personal.profile?.busNumber) update('profile.busNumber', myBus.bus);
+  }, [myBus, personal.profile?.busNumber, update]);
+  const choose = (m) => {
+    update('myBus', { name: m.name, hall: m.hall, bus: m.bus, at: Date.now() });
+    update('profile.busNumber', m.bus);
+  };
+  const reset = () => {
+    if (myBus && personal.profile?.busNumber === myBus.bus) update('profile.busNumber', '');
+    update('myBus', null);
+    setMatches(null);
+  };
   const schedule = useMemo(() => shared.schedule.filter((s) => s.busOnly), [shared.schedule]);
 
   const search = (e) => {
@@ -100,8 +180,17 @@ export default function BusFinder({ className = '' }) {
             <div className="flex items-start gap-2">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
               <span>
-                <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Titik kumpul berangkat</span>
-                <b className="text-slate-900 dark:text-white">{info?.point || (busy ? 'Memuat…' : '—')}</b>
+                {legs.includes('depart') ? (
+                  <>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Titik kumpul berangkat</span>
+                    <b className="text-slate-900 dark:text-white">{info?.point || (busy ? 'Memuat…' : '—')}</b>
+                  </>
+                ) : (
+                  <>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Naik bus pulang dari</span>
+                    <b className="text-slate-900 dark:text-white">Hall 1 Bandung</b>
+                  </>
+                )}
               </span>
             </div>
             <div className="flex items-start gap-2">
@@ -139,7 +228,7 @@ export default function BusFinder({ className = '' }) {
                 <button
                   key={`${m.name}|${m.bus}`}
                   type="button"
-                  onClick={() => update('myBus', { name: m.name, hall: m.hall, bus: m.bus, at: Date.now() })}
+                  onClick={() => choose(m)}
                   className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white/70 px-3.5 py-2.5 text-left transition hover:border-orange-400 dark:border-white/10 dark:bg-white/5"
                 >
                   <Pill className="shrink-0 bg-orange-500/15 text-orange-700 dark:text-orange-300">{m.bus}</Pill>
@@ -168,11 +257,11 @@ export default function BusFinder({ className = '' }) {
 
       {schedule.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
-          {PHASES.map((ph) => {
-            const items = schedule.filter((s) => s.day === ph.day);
+          {PHASES.filter((ph) => legs.includes(ph.leg)).map((ph) => {
+            const items = schedule.filter((s) => (s.busLeg === 'both' ? (ph.leg === 'depart' ? s.day !== '26' : s.day === '26') : s.busLeg === ph.leg));
             if (!items.length) return null;
             return (
-              <Inset key={ph.day} className="p-3.5">
+              <Inset key={ph.leg} className="p-3.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-[15px] font-black text-slate-900 dark:text-white">{ph.label}</span>
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{ph.sub}</span>
@@ -183,7 +272,7 @@ export default function BusFinder({ className = '' }) {
                       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
                       <span>
                         <b className="font-mono">{s.time}</b> — {s.title}
-                        {ph.day === '24' && /kumpul/i.test(s.title) && info?.point ? ` (${info.point})` : ''}
+                        {ph.leg === 'depart' && /kumpul/i.test(s.title) && info?.point ? ` (${info.point})` : ''}
                       </span>
                     </li>
                   ))}
@@ -196,7 +285,7 @@ export default function BusFinder({ className = '' }) {
 
       <div className="flex flex-wrap items-center gap-2">
         {myBus && (
-          <Btn size="sm" variant="ghost" icon={RefreshCw} onClick={() => { update('myBus', null); setMatches(null); }}>
+          <Btn size="sm" variant="ghost" icon={RefreshCw} onClick={reset}>
             Bukan saya / cari ulang
           </Btn>
         )}
