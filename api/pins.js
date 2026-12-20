@@ -1,6 +1,6 @@
 // POST /api/pins — Koordinator mengatur PIN peran (disimpan sebagai hash).
 // Body: { pins: { roleId: "PINBARU" | "__open__" | "__locked__" } }
-import { allowMethods, send, readJsonBody, requireSession, updatePins, publicRoleModes, issueToken, fbPatch, STATE_PATH, newId } from './_lib/core.js';
+import { allowMethods, send, readJsonBody, requireSession, updatePins, publicRoleModes, issueToken, fbPatch, STATE_PATH, ACTIVITY_PATH, newId } from './_lib/core.js';
 
 export default async function handler(req, res) {
   if (!allowMethods(req, res, ['POST'])) return;
@@ -11,15 +11,12 @@ export default async function handler(req, res) {
     const body = await readJsonBody(req, 10_000);
     const secure = await updatePins(body.pins || {});
     const id = newId();
-    await fbPatch(STATE_PATH, {
-      [`activity/${id}`]: {
-        id,
-        at: Date.now(),
-        user: ctx.session.n,
-        roleId: 'koordinator',
-        action: 'Memperbarui pengaturan PIN akses peran.'
-      }
+    const now = Date.now();
+    // Log aktivitas disimpan privat; publik hanya menerima penanda waktu
+    await fbPatch(ACTIVITY_PATH, {
+      [id]: { id, at: now, user: ctx.session.n, roleId: 'koordinator', action: 'Memperbarui pengaturan PIN akses peran.' }
     });
+    await fbPatch(STATE_PATH, { 'meta/teamAt': now });
     // Token baru bagi koordinator bila PIN koordinator ikut diganti
     const { token } = issueToken({
       roleId: 'koordinator',

@@ -22,6 +22,13 @@ const LS_LOCAL_PINS = 'sppn_v3_local_pins';
 const LS_INTEREST = 'sppn_v3_interest_local';
 const CHANNEL = 'sppn_v3_team_channel';
 const FLUSH_DELAY = 700;
+const EMPTY_TEAM = { shepherdingLogs: {}, activity: {}, presence: {} };
+const TEAM_ROOTS = ['shepherdingLogs', 'activity', 'presence', 'members'];
+const byId = (list) => {
+  const map = {};
+  for (const it of Array.isArray(list) ? list : []) if (it?.id) map[it.id] = it;
+  return map;
+};
 const HEARTBEAT_MS = 120_000;
 
 const DEFAULT_LOCAL_PINS = {
@@ -99,8 +106,9 @@ export function useTeamStore({ notify }) {
   const [pendingVersion, setPendingVersion] = useState(0);
   const [session, setSession] = useState(() => readLocal(LS_SESSION, null));
   const [localPins, setLocalPins] = useState(null);
-  // Log Pendampingan (mode secure) disimpan PRIVAT di server → diambil lewat /api/shepherding
-  const [privateLogs, setPrivateLogs] = useState({});
+  // Data internal tim (mode secure) disimpan PRIVAT di server → diambil lewat /api/team:
+  // log aktivitas, anggota terdaftar/online (presence), dan log pendampingan pemuda.
+  const [teamPrivate, setTeamPrivate] = useState(EMPTY_TEAM);
   const [logsStatus, setLogsStatus] = useState('idle'); // idle | loading | ok | error
 
   const docRef = useRef({});
@@ -362,15 +370,22 @@ export function useTeamStore({ notify }) {
     };
   }, [mode, stateUrl, online, liteSync, pullSnapshot, replaceDoc]);
 
-  // ---------- 4b. Log Pendampingan privat (khusus tim, mode secure) ----------
+  // ---------- 4b. Data internal tim privat (khusus tim, mode secure) ----------
+  // Disegarkan saat penanda publik meta/teamAt berubah (via stream) + detak kehadiran tiap 2 menit.
   const isTeamSession = Boolean(session) && session.roleId !== 'peserta';
-  const shepherdAt = Number(doc?.meta?.shepherdAt) || 0;
-  const loadLogs = useCallback(async () => {
+  const teamAt = Number(doc?.meta?.teamAt) || 0;
+  const loadLogs = useCallback(async (beat = false) => {
     const s = sessionRef.current;
     if (mode !== 'secure' || !s?.token || s.roleId === 'peserta') return false;
     setLogsStatus((st) => (st === 'ok' ? st : 'loading'));
     try {
-      const res = await fetch('/api/shepherding', { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}` } });
+      const res = await fetch('/api/team', {
+        method: beat ? 'POST' : 'GET',
+        cache: 'no-store',
+        keepalive: false,
+        headers: { Authorization: `Bearer ${s.token}`, ...(beat ? { 'Content-Type': 'application/json' } : {}) },
+        body: beat ? JSON.stringify({ beat: true }) : undefined
+      });
       const body = await res.json().catch(() => ({}));
       if (res.status === 401) {
         setSession(null);
@@ -378,10 +393,13 @@ export function useTeamStore({ notify }) {
         return false;
       }
       if (!res.ok) throw new Error(body.error || String(res.status));
-      const map = {};
-      for (const it of Array.isArray(body.items) ? body.items : []) if (it?.id) map[it.id] = it;
-      setPrivateLogs(map);
+      setTeamPrivate({
+        shepherdingLogs: byId(body.logs),
+        activity: byId(body.activity),
+        presence: body.presence && typeof body.presence === 'object' ? body.presence : {}
+      });
       setLogsStatus('ok');
+      setLastSyncAt(Date.now());
       return true;
     } catch {
       setLogsStatus('error');
@@ -392,14 +410,15 @@ export function useTeamStore({ notify }) {
   useEffect(() => {
     if (mode !== 'secure' || !isTeamSession || !online) {
       if (!isTeamSession) {
-        setPrivateLogs({});
+        setTeamPrivate(EMPTY_TEAM);
         setLogsStatus('idle');
       }
       return undefined;
     }
-    const t = setTimeout(() => loadLogs(), 400);
+    if (!teamAt) return undefined; // pemuatan awal ditangani detak kehadiran
+    const t = setTimeout(() => loadLogs(false), 600);
     return () => clearTimeout(t);
-  }, [mode, isTeamSession, online, shepherdAt, session?.token, loadLogs]);
+  }, [mode, isTeamSession, online, teamAt, session?.token, loadLogs]);
 
   // ---------- 5. Pengiriman antrean perubahan (secure) ----------
   const flush = useCallback(async () => {
@@ -426,17 +445,13 @@ export function useTeamStore({ notify }) {
         entries.forEach((e) => {
           if (pendingRef.current.get(e.path) === e) pendingRef.current.delete(e.path);
         });
-        // Log pendampingan tidak kembali lewat stream publik: terapkan langsung ke daftar privat
-        const logEntries = entries.filter((e) => e.path.startsWith('shepherdingLogs/'));
-        if (logEntries.length) {
-          setPrivateLogs((m) => {
-            const next = { ...m };
-            for (const e of logEntries) {
-              const id = e.path.split('/')[1];
-              if (e.value === null) delete next[id];
-              else next[id] = storedValueFor(e.path, e.value, s);
-            }
-            return next;
+        // Data tim privat tidak kembali lewat stream publik: terapkan langsung (lalu disegarkan via /api/team)
+        const teamEntries = entries.filter((e) => TEAM_ROOTS.includes(e.path.split('/')[0]));
+        if (teamEntries.length) {
+          setTeamPrivate((tp) => {
+            let next = tp;
+            for (const e of teamEntries) next = setIn(next, docPathFor(e.path), storedValueFor(e.path, e.value, s));
+            return { ...EMPTY_TEAM, ...next };
           });
         }
         notesRef.current = notesRef.current.filter((n) => !notes.includes(n));
@@ -551,20 +566,13 @@ export function useTeamStore({ notify }) {
     const beat = () => {
       if (document.visibilityState !== 'visible') return;
       if (mode === 'secure' && session.token && navigator.onLine) {
-        fetch('/api/write', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
-          body: JSON.stringify({ ops: [{ path: `presence/${session.memberKey}`, value: true }] })
-        })
-          .then(async (res) => {
-            if (res.status !== 401) return;
-            const body = await res.json().catch(() => ({}));
+        // Satu panggilan: catat kehadiran + ambil data tim privat terbaru
+        loadLogs(true).then(() => {
+          if (!sessionRef.current) {
             pendingRef.current.clear();
             notesRef.current = [];
-            setSession(null);
-            notifyRef.current?.(body.error || 'Sesi berakhir. Silakan login ulang.');
-          })
-          .catch(() => {});
+          }
+        });
       } else if (mode === 'local') {
         writeLocalDoc(
           setIn(docRef.current, ['presence', session.memberKey], { name: session.name, roleId: session.roleId, lastSeen: Date.now() })
@@ -578,7 +586,7 @@ export function useTeamStore({ notify }) {
       clearInterval(t);
       document.removeEventListener('visibilitychange', beat);
     };
-  }, [session, mode, writeLocalDoc]);
+  }, [session, mode, writeLocalDoc, loadLogs]);
 
   // ---------- 8. API untuk UI ----------
   const canEdit = useCallback((sectionKey) => canEditSection(session?.roleId, sectionKey), [session]);
@@ -645,14 +653,14 @@ export function useTeamStore({ notify }) {
   const shared = useMemo(() => {
     let view = doc;
     if (mode === 'secure') {
-      view = setIn(view, ['shepherdingLogs'], privateLogs);
+      view = { ...view, ...teamPrivate };
       for (const e of pendingRef.current.values()) {
         view = setIn(view, docPathFor(e.path), storedValueFor(e.path, e.value, sessionRef.current));
       }
     }
     return normalizeShared(view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, pendingVersion, mode, privateLogs]);
+  }, [doc, pendingVersion, mode, teamPrivate]);
 
   const roleModes = useMemo(() => {
     if (mode === 'secure') return serverInfo?.roles || {};

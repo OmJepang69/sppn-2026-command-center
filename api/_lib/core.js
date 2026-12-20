@@ -28,6 +28,8 @@ export const STATE_PATH = `sppn_v3/${ROOM}/state`;
 // Node PRIVAT: tidak bisa dibaca klien (Rules root .read=false); hanya server dengan kredensial
 export const PRIVATE_PATH = `sppn_v3_private/${ROOM}`;
 export const SHEPHERD_PATH = `${PRIVATE_PATH}/shepherding`;
+export const ACTIVITY_PATH = `${PRIVATE_PATH}/activity`;
+export const PRESENCE_PATH = `${PRIVATE_PATH}/presence`;
 // Nama pemuda tidak boleh ikut tercatat di log aktivitas publik
 export const redactShepherdNote = (text) => String(text || '').replace(/(log pendampingan)(\s+pemuda)?\s*:[^•]*/gi, '$1 pemuda ');
 const SECURE_PATH = `sppn_v3_secure/${ROOM}`;
