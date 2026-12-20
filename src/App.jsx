@@ -8,7 +8,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import {
   LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, LifeBuoy, ListChecks, Bus, ScrollText, Search, Sun, Moon,
   LogOut, Wand2, PanelLeftClose, PanelLeftOpen, Menu, X, Plus, Radio, Wifi, WifiOff, CloudOff, Loader2, Phone, Megaphone, Clock, RefreshCw,
-  Activity, ChevronRight, Radar, HeartHandshake, Music4, ClipboardCheck
+  Activity, ChevronRight, Radar, HeartHandshake, Music4, ClipboardCheck, MessageSquareText
 } from 'lucide-react';
 import { AppContext } from './context.js';
 import { useLang, setContentOverrides, L, tr, getLang } from './lib/i18n.js';
@@ -39,6 +39,7 @@ const BeritaView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ defa
 const AdminStudio = lazy(() => import('./views/AdminStudio.jsx'));
 const MinatView = lazy(() => import('./views/MinatView.jsx'));
 const BusCheckView = lazy(() => import('./views/BusCheckView.jsx'));
+const RedaksiView = lazy(() => import('./views/RedaksiView.jsx'));
 
 // ---------------- Navigasi ----------------
 const BASE_NAV = [
@@ -124,6 +125,8 @@ const PESERTA_TABS = new Set(PESERTA_NAV.map((n) => n.id));
 
 // Absensi naik bus: PIC Bus (menu peserta + Absensi Bus) & Koordinator (menu tambahan)
 const BUSCHECK_NAV = { id: 'buscheck', label: 'Absensi Bus', en: 'Bus Boarding Check', short: 'Absensi', shortEn: 'Boarding', icon: ClipboardCheck, gradient: 'from-orange-400 to-amber-600' };
+// Koordinator: katalog redaksi WhatsApp + unduhan berkas (menu samping saja)
+const REDAKSI_NAV = { id: 'redaksi', label: 'Pesan & Berkas', en: 'Messages & Files', short: 'Pesan', shortEn: 'Messages', icon: MessageSquareText, gradient: 'from-fuchsia-500 to-rose-500', noBar: true };
 const BUS_PIC_NAV = [PESERTA_NAV[0], BUSCHECK_NAV, ...PESERTA_NAV.slice(1).map((n) => (n.id === 'ftti' ? { ...n, noBar: true } : n))];
 const BUS_PIC_TABS = new Set(BUS_PIC_NAV.map((n) => n.id));
 
@@ -135,7 +138,7 @@ const navT = (n) => ({ ...n, label: L(n.label, n.en), short: n.short && L(n.shor
 function teamNav(isAdmin, onlineCount) {
   const list = BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n));
   // Koordinator: pantau absensi bus (menu samping, tidak di bilah bawah HP)
-  if (isAdmin) list.splice(list.findIndex((n) => n.id === 'team') + 1, 0, { ...BUSCHECK_NAV, noBar: true });
+  if (isAdmin) list.splice(list.findIndex((n) => n.id === 'team') + 1, 0, { ...BUSCHECK_NAV, noBar: true }, REDAKSI_NAV);
   return list;
 }
 
@@ -721,6 +724,7 @@ export default function App() {
   else if (route.tab === 'ftti') page = sub === 'minat' ? <MinatView /> : <FttiView />;
   else if (route.tab === 'team') page = <MembersView />;
   else if (route.tab === 'buscheck' && isAdmin) page = <BusCheckView />;
+  else if (route.tab === 'redaksi' && isAdmin) page = <RedaksiView />;
   else if (route.tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
   else if (route.tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
   else page = <HomeView />;

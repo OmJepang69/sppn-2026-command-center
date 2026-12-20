@@ -23,7 +23,12 @@ function serviceWorker() {
         }
       };
       walk(outDir);
-      const precache = files.filter((f) => /^\/assets\/.+\.(js|css|svg|png|woff2?)$/.test(f) || /^\/(manifest\.webmanifest|icons\/.+\.png)$/.test(f)).sort();
+      // Modul khusus Koordinator (Pesan & Berkas, pdf-lib, fflate) tidak di-precache ke semua HP peserta
+      const coordOnly = /^\/assets\/(RedaksiView|vendor-pdflib|vendor-fflate)-/;
+      const precache = files
+        .filter((f) => /^\/assets\/.+\.(js|css|svg|png|woff2?)$/.test(f) || /^\/(manifest\.webmanifest|icons\/.+\.png)$/.test(f))
+        .filter((f) => !coordOnly.test(f))
+        .sort();
       const optional = files.filter((f) => f.startsWith('/materi/') && f.endsWith('.pdf')).sort();
       const hash = crypto.createHash('sha256');
       for (const f of [...precache, '/index.html']) hash.update(f).update(fs.readFileSync(path.join(outDir, f)));
@@ -39,5 +44,18 @@ function serviceWorker() {
 }
 
 export default defineConfig({
-  plugins: [react(), serviceWorker()]
+  plugins: [react(), serviceWorker()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          // helper CommonJS dipakai bundel utama — jangan sampai ikut ke chunk pdf-lib
+          if (id.includes('commonjsHelpers')) return 'cjs-helpers';
+          if (/node_modules[\\/](pdf-lib|@pdf-lib|pako|tslib)[\\/]/.test(id)) return 'vendor-pdflib';
+          if (/node_modules[\\/]fflate[\\/]/.test(id)) return 'vendor-fflate';
+          return undefined;
+        }
+      }
+    }
+  }
 });
