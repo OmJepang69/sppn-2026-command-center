@@ -6,7 +6,7 @@
 
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, ListChecks, Bus, ScrollText, Search, Sun, Moon,
+  LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, LifeBuoy, ListChecks, Bus, ScrollText, Search, Sun, Moon,
   LogOut, Wand2, PanelLeftClose, PanelLeftOpen, Menu, X, Plus, Radio, Wifi, WifiOff, CloudOff, Loader2, Phone, Megaphone, Clock, RefreshCw,
   Activity, ChevronRight, Radar, HeartHandshake, Music4, ClipboardCheck
 } from 'lucide-react';
@@ -293,6 +293,19 @@ function Sidebar({ nav, route, go, collapsed, isAdmin, onNewMenu, metrics, onClo
           {!collapsed && 'Tambah Menu Baru'}
         </button>
       )}
+      <a
+        href="/panduan"
+        title="Panduan penggunaan"
+        className={cx(
+          'mt-1 flex min-h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-[15px] font-bold text-slate-600 transition hover:bg-slate-500/10 dark:text-slate-300',
+          collapsed && 'justify-center px-0'
+        )}
+      >
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-300">
+          <LifeBuoy className="h-5 w-5" />
+        </span>
+        {!collapsed && 'Panduan Penggunaan'}
+      </a>
       {!collapsed && (
         <Glass className="mt-auto space-y-3 p-4">
           <div className="text-sm font-extrabold text-slate-900 dark:text-white">Ringkasan Cepat</div>

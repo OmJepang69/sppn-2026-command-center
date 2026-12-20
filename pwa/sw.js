@@ -47,15 +47,17 @@ self.addEventListener('activate', (event) => {
 
 async function networkFirstPage(request) {
   const shell = await caches.open(SHELL);
+  // Halaman panduan (/panduan) disimpan terpisah agar tidak menimpa cangkang aplikasi.
+  const key = new URL(request.url).pathname.startsWith('/panduan') ? '/panduan/' : '/';
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 4000);
     const res = await fetch(request, { signal: ctrl.signal });
     clearTimeout(t);
-    if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) shell.put('/', res.clone());
+    if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) shell.put(key, res.clone());
     return res;
   } catch {
-    return (await shell.match('/')) || Response.error();
+    return (await shell.match(key)) || (await shell.match('/')) || Response.error();
   }
 }
 

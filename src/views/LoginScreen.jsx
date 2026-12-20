@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, ArrowRight, Users } from 'lucide-react';
+import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, ArrowRight, Users, LifeBuoy } from 'lucide-react';
 import { ROLE_ICONS } from '../components/icons.js';
 import { Glass, GradIcon, Btn, TextInput, Field, Pill } from '../components/ui.jsx';
 import { TEAM_ROLES } from '../data/defaults.js';
@@ -120,10 +120,13 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
           </Btn>
           <p className="text-center text-xs text-slate-500 dark:text-slate-400">Pilihan bus dapat diubah kapan saja di menu Persiapan → Bus & Lokasi.</p>
         </form>
-        <div className="border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
           <button type="button" onClick={onTeam} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-indigo-600 hover:underline dark:text-slate-400">
             <Users className="h-4 w-4" /> Tim pelayanan / panitia? Masuk di sini
           </button>
+          <a href="/panduan" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
+            <LifeBuoy className="h-4 w-4" /> Panduan penggunaan
+          </a>
         </div>
       </Glass>
     </div>
@@ -245,10 +248,13 @@ function TeamLogin({ store, event, theme, onPeserta }) {
             {busy ? 'Memeriksa...' : `Masuk ke Workspace ${event.appName}`}
           </Btn>
         </form>
-        <div className="border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
           <button type="button" onClick={onPeserta} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
             <ArrowRight className="h-4 w-4" /> Peserta SPPN? Masuk lewat panel peserta
           </button>
+          <a href="/panduan" className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
+            <LifeBuoy className="h-4 w-4" /> Panduan penggunaan
+          </a>
         </div>
       </Glass>
     </div>

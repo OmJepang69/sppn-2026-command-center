@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panduan SPPN 2026 Command Center</title>
+<meta name="description" content="Panduan penggunaan lengkap SPPN 2026 Command Center untuk peserta, tim pelayanan, PIC bus, dan koordinator.">
+<meta name="theme-color" content="#13235B">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<script src="/panduan/panduan.js" defer></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1230);--ink:light-dark(#141a33,#e9ecf8);--mute:light-dark(#566079,#a7afc9);
+--navy:#13235B;--navy2:light-dark(#1c2f74,#18245a);--or:#E8692E;--or-ink:light-dark(#b8461a,#ff9a63);
+--soft:light-dark(#f3f5fb,#121b40);--line:light-dark(#e1e5f0,#25315f);--card:light-dark(#ffffff,#111a3d);
+--ok:light-dark(#0f8a5f,#4fd4a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5.4vw,56px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;letter-spacing:-.015em}
+h3{font-size:21px;font-weight:700;line-height:1.25}
+p{margin:.5em 0}
+a{color:var(--or-ink)}
+img{max-width:100%;display:block}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+.band{padding-block:clamp(36px,6vw,84px)}
+.lead{font-size:clamp(17px,1.6vw,19px);color:var(--mute);max-width:62ch}
+.k{display:inline-block;font-weight:700;font-size:14px;color:var(--or-ink);margin-bottom:10px}
+
+/* hero */
+.hero{background:var(--navy);color:#fff;padding-block:clamp(36px,6vw,72px) 0;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.hero .k{color:#ffb38c}
+.hero p{color:#c9d2f2}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 clamp(28px,5vw,64px)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:14px;font-weight:700;text-decoration:none;font-size:16px;border:0;cursor:pointer}
+.btn.or{background:var(--or);color:#fff}
+.btn.gh{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
+.btn:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #ffb38c;outline-offset:3px}
+.phones{display:flex;justify-content:center;align-items:flex-end;gap:0;position:relative;height:clamp(360px,44vw,560px)}
+.phones .ph{width:38%;max-width:240px;margin-bottom:-40px}
+.phones .ph:nth-child(1){transform:translateX(18%) rotate(-6deg);z-index:1}
+.phones .ph:nth-child(2){z-index:2;width:42%;max-width:262px;margin-bottom:-10px}
+.phones .ph:nth-child(3){transform:translateX(-18%) rotate(6deg);z-index:1}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:22px;color:#fff}
+.facts b{font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:28px;display:block;line-height:1}
+.facts span{font-size:14px;color:#c9d2f2}
+
+/* frames */
+.ph{background:#0d1020;border-radius:30px;padding:8px;box-shadow:0 18px 50px rgba(5,10,40,.35)}
+.ph img{border-radius:23px;width:100%;cursor:zoom-in}
+.br{background:light-dark(#e9ecf5,#1a2450);border-radius:14px;padding:30px 6px 6px;position:relative;box-shadow:0 14px 44px rgba(10,20,60,.16)}
+.br::before{content:"";position:absolute;top:11px;left:14px;width:9px;height:9px;border-radius:50%;background:#ff6159;box-shadow:15px 0 #ffbd2e,30px 0 #28c941}
+.br img{border-radius:9px;width:100%;cursor:zoom-in}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--mute);margin-top:10px;text-align:center}
+
+/* nav */
+.toc{position:sticky;top:0;z-index:20;background:light-dark(rgba(255,255,255,.92),rgba(11,18,48,.92));backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.toc .wrap{display:flex;gap:6px;overflow-x:auto;padding-block:10px;scrollbar-width:none}
+.toc a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:9px 14px;border-radius:999px;min-height:40px;display:inline-flex;align-items:center}
+.toc a:hover{background:var(--soft)}
+@media(max-width:900px){.toc{position:static}}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.step{background:var(--soft);border-radius:22px;padding:22px}
+.step i{font-style:normal;display:inline-flex;width:40px;height:40px;border-radius:12px;align-items:center;justify-content:center;background:var(--or);color:#fff;font-weight:800;font-family:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin-bottom:12px}
+.step p{color:var(--mute);margin:0}
+.step code{background:var(--card);padding:2px 7px;border-radius:7px;font-size:14px;border:1px solid var(--line)}
+
+/* feature rows */
+.sec-head{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;margin-bottom:clamp(24px,4vw,44px)}
+.who{display:inline-flex;gap:8px;align-items:center;font-weight:700;font-size:14px;padding:6px 12px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(22px,4vw,56px);align-items:center;padding-block:clamp(22px,3.5vw,40px);border-top:1px solid var(--line)}
+.feat.ph-side{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.feat.ph-side .media{max-width:300px;justify-self:center;width:100%}
+.feat.rev .txt{order:2}
+.feat ol,.feat ul{padding-left:1.25em;margin:.6em 0}
+.feat li{margin:.35em 0}
+.feat .tip{background:light-dark(#fff3ec,#2a1c22);border-radius:14px;padding:12px 14px;font-size:15px;margin-top:12px}
+.feat .tip b{color:var(--or-ink)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.navy{background:var(--navy);color:#fff}
+.navy .lead,.navy p,.navy li{color:#c9d2f2}
+.navy .k{color:#ffb38c}
+.navy .feat{border-color:rgba(255,255,255,.14)}
+.navy .tip{background:rgba(255,255,255,.08)}
+.navy .tip b{color:#ffb38c}
+.navy h3{color:#fff}
+.soft{background:var(--soft)}
+
+/* role table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card);border-radius:18px;overflow:hidden}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{background:var(--navy);color:#fff;font-weight:700}
+td.y{color:var(--ok);font-weight:700}
+td.n{color:var(--mute)}
+.legend{font-size:14px;color:var(--mute);margin-top:10px}
+
+/* admin grid */
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:28px}
+.tab{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px}
+.tab h3{font-size:18px;margin-bottom:6px}
+.tab p{color:var(--mute);margin:0;font-size:15px}
+
+/* privacy */
+.priv{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:28px}
+.priv div{border-radius:20px;padding:20px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14)}
+.priv h3{font-size:18px;margin-bottom:6px}
+
+/* faq */
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:700;font-size:17px;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:16px;min-height:44px;align-items:center}
+summary::after{content:"+";font-size:24px;color:var(--or-ink);flex:none}
+details[open] summary::after{content:"–"}
+details p{color:var(--mute);margin:0 0 14px;max-width:75ch}
+
+footer{background:var(--navy);color:#c9d2f2;font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 30px;justify-content:space-between;padding-block:30px}
+footer a{color:#ffb38c}
+
+dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1400px);max-height:94vh}
+dialog::backdrop{background:rgba(5,8,25,.82)}
+dialog img{max-height:90vh;width:auto;margin:auto;border-radius:12px}
+dialog button{position:fixed;top:14px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#fff;color:#13235B;font-size:22px;cursor:pointer}
+
+@media(max-width:860px){
+ .hero .wrap,.feat,.feat.ph-side{grid-template-columns:minmax(0,1fr)}
+ .feat.rev .txt{order:0}
+ .steps{grid-template-columns:minmax(0,1fr)}
+ .phones{height:auto;margin-top:10px}
+ .phones .ph{margin-bottom:-60px}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8em;margin-inline-start:-8.5em;white-space:normal;color:var(--mute);font-weight:600}.stack td:empty{display:none}.stack td:first-child{font-weight:700;padding-inline-start:0}.stack td:first-child::before{display:none}.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+ <div class="wrap">
+  <div>
+   <span class="k">Buku panduan resmi • Desember 2026</span>
+   <h1>Panduan SPPN 2026 Command Center</h1>
+   <p class="lead" style="color:#c9d2f2">Satu aplikasi web untuk peserta, tim pelayanan, PIC bus, dan koordinator SPPN “Saksi-Saksi Kristus yang Setia” — Hall 1 Bandung, 24–26 Desember 2026. Jadwal, bus, kidung, materi, Minat FTTI, absensi bus, dan Admin Studio dalam satu tempat, tetap terbuka walau sinyal aula lemah.</p>
+   <div class="cta">
+    <a class="btn or" href="/">Buka aplikasi</a>
+    <a class="btn gh" href="#mulai">Mulai dari sini</a>
+   </div>
+   <div class="facts">
+    <div><b>4</b><span>jenis pengguna</span></div>
+    <div><b>Live</b><span>perubahan tersebar ke semua HP</span></div>
+    <div><b>Offline</b><span>bisa dipasang di layar utama</span></div>
+   </div>
+  </div>
+  <div class="phones" aria-label="Tampilan aplikasi di HP">
+   <div class="ph"><img src="/panduan/img/m-login-peserta-isi.jpg" alt="Panel masuk peserta dengan pertanyaan bus rombongan"></div>
+   <div class="ph"><img src="/panduan/img/m-home-peserta.jpg" alt="Beranda peserta dengan hitung mundur"></div>
+   <div class="ph"><img src="/panduan/img/m-bus-saya.jpg" alt="Kartu Bus Saya berisi bus, titik kumpul, dan PIC"></div>
+  </div>
+ </div>
+</header>
+
+<nav class="toc" aria-label="Daftar isi">
+ <div class="wrap">
+  <a href="#mulai">Mulai</a><a href="#akses">Siapa melihat apa</a><a href="#peserta">Peserta</a><a href="#tim">Tim pelayanan</a><a href="#bus">PIC Bus</a><a href="#koordinator">Koordinator</a><a href="#offline">Offline & kalender</a><a href="#privasi">Keamanan</a><a href="#faq">Tanya-jawab</a>
+ </div>
+</nav>
+
+<main>
+<section class="band" id="mulai">
+ <div class="wrap">
+  <span class="k">Mulai dalam 1 menit</span>
+  <h2>Buka tautan, pilih panel, masuk</h2>
+  <p class="lead">Tidak perlu unduh dari Play Store/App Store. Aplikasi berjalan di peramban HP maupun laptop, dan bisa dipasang di layar utama seperti aplikasi biasa.</p>
+  <div class="steps">
+   <div class="step"><i>1</i><h3>Buka tautan</h3><p>Ketik <code>sppn2026.vercel.app</code> atau pindai QR yang dipasang panitia di FTT Corner / meja registrasi.</p></div>
+   <div class="step"><i>2</i><h3>Pilih panel</h3><p>Panel <b>Peserta</b> tampil otomatis. Tim pelayanan & PIC bus memakai tautan <code>…/#/tim</code> atau tombol “Tim pelayanan / panitia? Masuk di sini”.</p></div>
+   <div class="step"><i>3</i><h3>Isi nama (dan PIN)</h3><p>Peserta cukup nama + jawaban soal bus. Tim memilih peran lalu mengisi PIN peran dari Koordinator.</p></div>
+  </div>
+  <div class="pair" style="margin-top:32px">
+   <figure><div class="br"><img src="/panduan/img/d-login-tim.jpg" alt="Panel masuk tim: pilih peran, nama, PIN"></div><figcaption>Panel tim: pilih peran → nama → PIN</figcaption></figure>
+   <figure><div class="br"><img src="/panduan/img/d-home-tim.jpg" alt="Beranda tim pelayanan"></div><figcaption>Beranda tim setelah masuk (status “Live” di kanan atas)</figcaption></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band soft" id="akses">
+ <div class="wrap">
+  <span class="k">Hak akses</span>
+  <h2>Siapa melihat apa</h2>
+  <p class="lead">Server memeriksa setiap perubahan sesuai peran. Tombol yang tidak berhak tidak tampil, dan bila dipaksa pun server menolak.</p>
+  <div class="scroll" style="margin-top:26px">
+   <table class="stack">
+    <thead><tr><th>Fitur</th><th>Peserta</th><th>PIC Bus</th><th>Tim pelayanan</th><th>Koordinator</th></tr></thead>
+    <tbody>
+     <tr><td>Jadwal, kidung, materi, persiapan, doa harian</td><td class="y">Lihat</td><td class="y">Lihat</td><td class="y">Lihat</td><td class="y">Lihat + ubah</td></tr>
+     <tr><td>Bus Saya & formulir Minat FTTI</td><td class="y">Ya</td><td class="y">Ya</td><td class="y">Ya</td><td class="y">Ya + rekap</td></tr>
+     <tr><td>Absensi naik bus</td><td class="n">—</td><td class="y">Centang</td><td class="n">—</td><td class="y">Pantau + kosongkan</td></tr>
+     <tr><td>Jadwal versi tim, Timer 45', Kamar & Pemuda</td><td class="n">—</td><td class="n">—</td><td class="y">Ya</td><td class="y">Ya</td></tr>
+     <tr><td>Progres divisi FTTI</td><td class="n">—</td><td class="n">—</td><td class="y">Lihat; ubah divisi sendiri</td><td class="y">Semua divisi</td></tr>
+     <tr><td>Anggota Live & log aktivitas</td><td class="n">—</td><td class="n">—</td><td class="y">Lihat</td><td class="y">Lihat + hapus</td></tr>
+     <tr><td>Admin Studio (tampilan, menu, PIN, backup)</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="y">Penuh</td></tr>
+    </tbody>
+   </table>
+  </div>
+  <p class="legend">Tim pelayanan = Musik & Choir, Tim GT, FTT Corner & Piket, Kamera & Dokumentasi, Tim Kesaksian. Musik & Choir juga dapat mengedit slide PPT Kidung.</p>
+ </div>
+</section>
+
+<section class="band" id="peserta">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Bagian 1</span><h2>Untuk peserta</h2></div><span class="who">Panel Peserta • tanpa PIN</span></div>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Masuk & jawab pertanyaan bus</h3>
+    <ol>
+     <li>Isi <b>nama lengkap</b> sesuai pendaftaran.</li>
+     <li>Jawab “Apakah Anda ikut bus rombongan dari Jakarta?”: <b>pergi & pulang</b>, <b>hanya berangkat</b>, <b>hanya pulang</b>, atau <b>tidak ikut bus</b>.</li>
+     <li>Ketuk <b>Masuk</b>. Jadwal & info bus menyesuaikan jawaban Anda.</li>
+    </ol>
+    <div class="tip"><b>Salah pilih?</b> Ubah kapan saja lewat tautan “Ubah” di kartu Bus Saya atau menu Persiapan → Bus & Lokasi.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-login-peserta.jpg" alt="Panel masuk peserta"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Beranda: hitung mundur & pintasan</h3>
+    <p>Hitung mundur menuju acara berikutnya (ketuk <b>Ganti ⇄</b> untuk berganti), kartu pintasan Jadwal, Minat FTTI, Kidung & Materi, Persiapan, lalu “Agenda berikutnya” yang mengikuti jam saat ini.</p>
+    <p>Bilah bawah HP: <b>Beranda • Jadwal • FTTI • Kidung • Persiapan</b>. Ikon kaca pembesar di atas membuka pencarian.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-home-peserta.jpg" alt="Beranda peserta"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Bus Saya — bus, titik kumpul & PIC</h3>
+    <ol>
+     <li>Aplikasi langsung mencari nama Anda di daftar pembagian bus panitia.</li>
+     <li>Ketuk <b>“Ini saya →”</b> pada nama yang benar.</li>
+     <li>Kartu menampilkan <b>bus</b>, <b>titik kumpul berangkat</b>, <b>PIC bus</b>, keterangan, serta jadwal berangkat (24 Des) & pulang (26 Des).</li>
+    </ol>
+    <p>No. Bus di Kartu Identitas terisi otomatis. Nomor telepon dari spreadsheet <b>tidak pernah</b> ditampilkan.</p>
+    <div class="tip"><b>Nama tidak ketemu?</b> Coba nama depan saja / ejaan lain, atau tanyakan PIC bus lokal Anda.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-bus-saya.jpg" alt="Kartu Bus Saya"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Jadwal peserta per hari</h3>
+    <p>Pilih Kamis/Jumat/Sabtu, saring per kategori (Sesi Berita, FTTI, Grouping, Kamar & Makan, Transport). Ketuk lingkaran di kiri agenda untuk menandai <b>Belum → Berjalan → Selesai</b>, dan simpan <b>Catatan</b> pribadi.</p>
+    <p>Agenda bertanda “Bus Jakarta” hanya muncul bila Anda ikut bus pada perjalanan itu.</p>
+    <div class="tip"><b>Baru:</b> tombol <b>Simpan ke Kalender</b> & <b>Kalender</b> per agenda — lihat bagian Offline & kalender.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-jadwal.jpg" alt="Jadwal peserta"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Minat FTTI & e-card</h3>
+    <ol>
+     <li>Buka menu <b>FTTI</b> (atau pindai QR di FTT Corner — langsung ke formulir).</li>
+     <li>Isi data minat persembahan diri dengan jujur; pertanyaan bertanda wajib harus diisi.</li>
+     <li>Kirim, lalu unduh <b>e-card Kartu Minat</b>. Foto formal untuk e-card tetap di HP Anda, tidak dikirim ke server.</li>
+    </ol>
+    <p>Siswa SMA dapat mendaftar grup <b>Consecrated Ones</b>. Data bisa diperbarui dengan mengirim ulang dari HP yang sama.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-minat.jpg" alt="Formulir Minat FTTI"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Kidung & Materi</h3>
+    <p><b>Kidung</b>: lirik per slide (S. 603, NS 955, K. 241, dll.) — geser untuk bait berikutnya, cocok untuk menghafal. <b>Materi & Berita</b>: handout digital PDF (buka per berita atau unduh), outline 5 berita dengan ayat kunci, dan catatan pribadi per berita.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-materi.jpg" alt="Materi dan berita"></div></figure>
+  </article>
+
+  <article class="feat ph-side">
+   <div class="txt">
+    <h3>Persiapan: barang bawaan, bus & lokasi, tata tertib</h3>
+    <ul>
+     <li><b>Barang Bawaan</b>: centang per kategori; label <b>WAJIB</b> ditandai; saring Belum/Sudah siap. Tersimpan di HP Anda.</li>
+     <li><b>Bus & Lokasi</b>: Bus Saya, alamat Hall 1 Bandung, peta, kontak darurat.</li>
+     <li><b>Tata Tertib</b>: 5 bagian; merah = larangan, biru = waktu.</li>
+    </ul>
+    <div class="tip"><b>Penting:</b> panitia tidak menyediakan makan siang perjalanan bus — bawa bekal sendiri.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-packing.jpg" alt="Daftar barang bawaan"></div></figure>
+  </article>
+
+  <article class="feat ph-side rev">
+   <div class="txt">
+    <h3>Kartu Identitas & Beban Doa Harian</h3>
+    <p>Di Beranda: isi Tim Sport Hall, No. Kamar, No. Bus (tersimpan di HP Anda saja), lengkap dengan tombol <b>Kontak Darurat</b>. Kartu <b>Beban Doa Harian</b> berisi poin doa tiap hari yang bisa dicentang “sudah didoakan”.</p>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-doa.jpg" alt="Kartu identitas dan beban doa"></div></figure>
+  </article>
+ </div>
+</section>
+
+<section class="band navy" id="tim">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Bagian 2</span><h2>Untuk tim pelayanan</h2></div><span class="who" style="background:rgba(255,255,255,.1);color:#fff">Panel Tim • PIN per peran</span></div>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>Jadwal & Lapangan</h3>
+    <p>Tiga sub-menu: <b>Jadwal Harian</b> (termasuk Pra-SPPN), <b>Timer Group 45'</b>, dan <b>Kamar & Pemuda</b>. Tombol <b>“Lihat versi Peserta”</b> menampilkan jadwal persis seperti yang dilihat peserta.</p>
+    <p>Label <b>Khusus Tim</b> dan <b>Versi Peserta</b> menandai agenda per audiens.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-jadwal-tim.jpg" alt="Jadwal versi tim"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>Timer Group 45'</h3>
+    <p>Empat fase otomatis: <b>Doa-Baca 10'</b> → <b>Tukar Catatan 15'</b> → <b>Membicarakan Outline 10'</b> → <b>Tanya Jawab & Doa 10'</b>, dengan bel saat ganti fase. Kalkulator di bawah membagi waktu bicara Fase 3 sesuai jumlah anggota.</p>
+    <div class="tip"><b>Tips:</b> timer kecil tetap tampil di pojok saat Anda berpindah menu.</div>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-timer.jpg" alt="Timer Group 45 menit"></div></figure>
+  </article>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>Kamar & Pemuda</h3>
+    <p>Checklist doa malam & pendampingan makan per malam, serta <b>Log Pendampingan Pemuda</b>: catat nama, lokalitas, dan kebutuhan doa. Log ini <b>privat</b> — hanya dapat dibaca tim yang login; ubah/hapus hanya oleh pencatat atau Koordinator.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-kamar.jpg" alt="Kamar dan pemuda"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>Pusat Pelayanan FTTI</h3>
+    <p>Progres tiap divisi (Koordinator, Musik & Choir, Tim GT, Kesaksian, FTT Corner & piket, Kamera). Setiap peran hanya dapat mengubah bagiannya sendiri. Tombol <b>Laporan WA</b> menyalin ringkasan progres siap kirim ke grup.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-ftti-tim.jpg" alt="Pusat pelayanan FTTI"></div></figure>
+  </article>
+
+  <article class="feat">
+   <div class="txt">
+    <h3>PPT Kidung & 5 Berita</h3>
+    <p>Deck kidung siap proyektor: pilih tema (Royal Navy, Stage Black, dll.), atur ukuran huruf, tampil layar penuh, mode <b>Latih Hafal</b>, dan <b>unduh .pptx</b> per lagu atau semua. Musik & Choir dapat mengedit slide. Sub-menu 5 Berita berisi outline interaktif + catatan pribadi.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-ppt-kidung.jpg" alt="PPT kidung"></div></figure>
+  </article>
+
+  <article class="feat rev">
+   <div class="txt">
+    <h3>Anggota Live & pencarian cepat</h3>
+    <p><b>Anggota Live</b> menampilkan siapa yang sedang online, aktif hari ini, atau tidak aktif — saring per peran. Tekan <b>Ctrl + K</b> (atau ikon kaca pembesar) untuk mencari kidung, berita, agenda, atau barang bawaan.</p>
+    <p>Ikon bulan di header mengaktifkan <b>mode gelap</b>.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-search.jpg" alt="Pencarian cepat"></div></figure>
+  </article>
+ </div>
+</section>
+
+<section class="band" id="bus">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Bagian 3</span><h2>Untuk PIC bus rombongan</h2></div><span class="who">Panel Tim • peran “PIC Bus Rombongan”</span></div>
+  <div class="feat" style="border-top:0;padding-top:0">
+   <div class="txt">
+    <p class="lead" style="margin-top:0">Absensi naik bus berangkat (24 Des) dan pulang (26 Des) per bus — terlihat live oleh Koordinator.</p>
+    <ol>
+     <li>Masuk lewat <b>…/#/tim</b>, pilih <b>PIC Bus Rombongan</b>, isi nama & PIN dari Koordinator.</li>
+     <li>Ketuk menu <b>Absensi</b> di bilah bawah, pilih perjalanan <b>Berangkat</b> atau <b>Pulang</b>.</li>
+     <li>Pilih kartu bus Anda. Daftar “Belum naik” muncul.</li>
+     <li>Ketuk nama penumpang yang sudah naik — waktu & nama PIC tercatat. Ketuk lagi untuk membatalkan.</li>
+     <li>Tekan <b>Salin yang belum naik</b> untuk menempel daftarnya ke grup WhatsApp.</li>
+    </ol>
+    <div class="tip"><b>Tanpa sinyal di jalan tol?</b> Tetap centang. Centang disimpan di HP (“antre”) dan terkirim otomatis begitu sinyal kembali.</div>
+   </div>
+   <div class="pair">
+    <figure><div class="ph"><img src="/panduan/img/m-absensi-sebelum.jpg" alt="Absensi sebelum dicentang"></div><figcaption>Sebelum: pilih bus</figcaption></figure>
+    <figure><div class="ph"><img src="/panduan/img/m-absensi-sesudah.jpg" alt="Absensi sesudah dicentang"></div><figcaption>Sesudah: jam & nama PIC tercatat</figcaption></figure>
+   </div>
+  </div>
+  <p class="legend">Daftar penumpang diambil dari spreadsheet panitia (diperbarui tiap 5 menit). Penumpang yang belum ada di spreadsheet perlu ditambahkan di spreadsheet terlebih dahulu.</p>
+ </div>
+</section>
+
+<section class="band soft" id="koordinator">
+ <div class="wrap">
+  <div class="sec-head"><div><span class="k">Bagian 4</span><h2>Untuk koordinator: Admin Studio</h2></div><span class="who">Tombol “Admin Studio” di header</span></div>
+  <figure><div class="br"><img src="/panduan/img/d-admin-event.jpg" alt="Admin Studio tab Tampilan dan Pengumuman"></div><figcaption>Setiap perubahan di Admin Studio langsung tampil di semua perangkat.</figcaption></figure>
+  <div class="tabs">
+   <div class="tab"><h3>Tampilan & Pengumuman</h3><p>Banner pengumuman global (Info/Sukses/Penting/Darurat), nama & tema acara, Visi Pelayanan, hitung mundur.</p></div>
+   <div class="tab"><h3>Menu Kustom</h3><p>“+ Tambah Menu Baru”: menu sendiri berisi checklist, kartu informasi, atau tombol tautan; atur siapa yang melihat & mengisi.</p></div>
+   <div class="tab"><h3>Minat FTTI</h3><p>QR & poster PNG untuk peserta, rekap data minat (privat), ekspor CSV, dan <b>Atur Formulir</b>: ubah/tambah pertanyaan.</p></div>
+   <div class="tab"><h3>Doa Harian</h3><p>Judul kartu, poin centang per hari, hari doa (bisa khusus tim), dan beban doa bersama.</p></div>
+   <div class="tab"><h3>PIN & Akses</h3><p>Set PIN per peran, “Tanpa PIN”, atau “Kunci Peran”. Mengganti PIN otomatis mengeluarkan sesi lama peran itu.</p></div>
+   <div class="tab"><h3>Data & Backup</h3><p>Unduh backup .json, impor backup, reset data tim, reset data pribadi perangkat.</p></div>
+  </div>
+  <div class="pair" style="margin-top:28px">
+   <figure><div class="br"><img src="/panduan/img/d-admin-minat.jpg" alt="QR dan rekap minat"></div><figcaption>QR Minat FTTI & rekap data minat</figcaption></figure>
+   <figure><div class="br"><img src="/panduan/img/d-absensi-koordinator.jpg" alt="Pantauan absensi bus koordinator"></div><figcaption>Absensi Bus: siapa yang belum naik + rekap pilihan bus anonim</figcaption></figure>
+  </div>
+  <div class="feat" style="margin-top:24px">
+   <div class="txt">
+    <h3>Tugas rutin koordinator</h3>
+    <ul>
+     <li><b>Edit konten di tempat:</b> agenda (ikon pensil), barang bawaan (“Edit” / Kelola Packing Master), info bus & spreadsheet (Persiapan → Bus).</li>
+     <li><b>Anggota Live:</b> hapus anggota yang tidak berhak — sesinya langsung dicabut.</li>
+     <li><b>Log aktivitas:</b> hapus satu log atau kosongkan semua.</li>
+     <li><b>Absensi Bus:</b> pantau live; setelah uji coba tekan “Kosongkan absensi”.</li>
+    </ul>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-admin-access.jpg" alt="PIN dan akses"></div></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="offline">
+ <div class="wrap">
+  <span class="k">Bagian 5</span>
+  <h2>Mode offline & simpan ke kalender</h2>
+  <div class="feat ph-side" style="border-top:0">
+   <div class="txt">
+    <h3>Pasang aplikasi di layar utama</h3>
+    <ul>
+     <li><b>Android (Chrome):</b> ketuk “Pasang Aplikasi” di kartu Beranda.</li>
+     <li><b>iPhone (Safari):</b> ketuk <b>Bagikan</b> → <b>Tambah ke Layar Utama</b>.</li>
+    </ul>
+    <p>Setelah pernah dibuka dengan sinyal, jadwal, kidung, handout yang pernah dibuka, dan Bus Saya tetap tersedia tanpa sinyal. Bila muncul bilah hijau <b>“Versi baru tersedia”</b>, ketuk <b>Muat ulang</b>.</p>
+    <div class="tip"><b>Tetap butuh sinyal:</b> kirim Minat FTTI, absensi bus (tetapi tersimpan antre), dan pencarian nama bus.</div>
+   </div>
+   <figure class="media"><div class="ph"><img src="/panduan/img/m-install-iphone.jpg" alt="Kartu pasang aplikasi di iPhone"></div></figure>
+  </div>
+  <div class="feat rev">
+   <div class="txt">
+    <h3>Simpan jadwal ke kalender HP</h3>
+    <ol>
+     <li>Di Jadwal, ketuk <b>Simpan ke Kalender</b> (semua hari / hari terpilih), atau tombol <b>Kalender</b> di satu agenda.</li>
+     <li>Pilih pengingat: tanpa / 10 / 15 / 30 menit / 1 jam. Agenda bus selalu diingatkan minimal 1 jam sebelumnya.</li>
+     <li><b>Unduh .ics</b> → buka berkasnya. iPhone: “Tambahkan Semua”. Android: pakai tombol <b>Google Calendar</b> per agenda, atau buka .ics dengan Samsung Calendar.</li>
+    </ol>
+    <p>Bila jadwal diubah panitia, simpan ulang — agenda yang sama diperbarui, tidak dobel, di kebanyakan aplikasi kalender.</p>
+   </div>
+   <figure><div class="br"><img src="/panduan/img/d-kalender-modal.jpg" alt="Jendela simpan ke kalender"></div></figure>
+  </div>
+ </div>
+</section>
+
+<section class="band navy" id="privasi">
+ <div class="wrap">
+  <span class="k">Keamanan & privasi</span>
+  <h2>Data pribadi tetap di tempatnya</h2>
+  <div class="priv">
+   <div><h3>Tersimpan di HP Anda saja</h3><p>Centang barang bawaan, catatan agenda, Kartu Identitas, foto e-card, status jadwal pribadi.</p></div>
+   <div><h3>Privat di server</h3><p>Data Minat FTTI, log pendampingan pemuda, log aktivitas & anggota online, absensi bus, pilihan bus peserta (tanpa nama).</p></div>
+   <div><h3>Tidak pernah dikirim</h3><p>Nomor telepon dari spreadsheet bus. Server hanya mengirim nama, hall, dan bus.</p></div>
+   <div><h3>PIN aman</h3><p>PIN disimpan sebagai hash di server. Salah PIN berulang membuat percobaan login ditahan sementara.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="faq">
+ <div class="wrap">
+  <span class="k">Tanya-jawab</span>
+  <h2>Kalau ada kendala</h2>
+  <div style="margin-top:20px;max-width:900px">
+   <details><summary>Muncul “PIN peran telah diganti Koordinator. Silakan login ulang.”</summary><p>Koordinator baru saja mengganti PIN peran Anda, sehingga sesi lama otomatis keluar. Minta PIN baru ke Koordinator lalu masuk lagi.</p></details>
+   <details><summary>“Peran … belum diaktifkan”</summary><p>Peran itu masih terkunci. Koordinator perlu mengatur PIN-nya di Admin Studio → PIN & Akses.</p></details>
+   <details><summary>Nama saya tidak ditemukan di Bus Saya</summary><p>Coba nama depan saja atau ejaan lain. Bila tetap tidak ada, nama Anda belum tercatat di spreadsheet pembagian bus — hubungi PIC bus lokal.</p></details>
+   <details><summary>Saya ganti HP / browser, data pribadi hilang</summary><p>Checklist, catatan, dan Kartu Identitas tersimpan per perangkat. Isi ulang di HP baru; data bersama (jadwal, kidung, materi) tetap muncul setelah login.</p></details>
+   <details><summary>Status di header bukan “Live”</summary><p>“Sinkron” berarti aplikasi memeriksa pembaruan berkala; “Offline” berarti tanpa sinyal — data terakhir tetap tampil. Ketuk ikon status untuk membuka Pusat Sinkron dan menyegarkan.</p></details>
+   <details><summary>Absensi bus menampilkan “antre”</summary><p>Centang belum terkirim karena sinyal putus. Biarkan aplikasi terbuka; begitu sinyal kembali, antrean terkirim otomatis dan label “antre” hilang.</p></details>
+   <details><summary>Cara keluar (logout)</summary><p>Ketuk ikon panah keluar di kanan atas header. Untuk PIC bus, daftar penumpang ikut dihapus dari HP saat keluar.</p></details>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer>
+ <div class="wrap">
+  <span>SPPN 2026 Command Center • <a href="/">Kembali ke aplikasi</a></span>
+  <span>Tangkapan layar memakai data contoh fiktif.</span>
+ </div>
+</footer>
+
+<dialog id="zoom"><button type="button" id="zx" aria-label="Tutup gambar">✕</button><img id="zi" alt=""></dialog>
+
+</body>
+</html>
