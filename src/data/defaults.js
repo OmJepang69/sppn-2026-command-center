@@ -12,6 +12,7 @@ export const TEAM_ROLES = [
   { id: 'corner', label: 'FTT Corner & Piket', pic: 'Tim Booth FTT Corner', icon: 'Store', gradient: 'from-orange-400 to-rose-500', desc: 'Kelola materi FTT Corner & jadwal piket jaga booth.' },
   { id: 'kamera', label: 'Kamera & Dokumentasi', pic: 'Sdra. Calvin F & Sdra. Juan', icon: 'Camera', gradient: 'from-sky-400 to-blue-600', desc: 'Kelola checklist kesiapan peralatan & jadwal dokumentasi.' },
   { id: 'kesaksian', label: 'Tim Kesaksian', pic: '1 Saudara & 2 Saudari', icon: 'MessageSquare', gradient: 'from-pink-400 to-rose-600', desc: 'Kelola nama pembicara, topik, & kesiapan kesaksian Sesi FTTI.' },
+  { id: 'bus', label: 'PIC Bus Rombongan', pic: 'PIC Bus Rombongan Jakarta', icon: 'Bus', gradient: 'from-orange-400 to-amber-600', desc: 'Absensi naik bus (berangkat & pulang) per bus + menu peserta. Tanpa akses data internal tim.' },
   { id: 'peserta', label: 'Peserta / Pemuda', pic: 'Peserta SPPN 2026', icon: 'UserRound', gradient: 'from-slate-400 to-slate-600', desc: 'Jadwal peserta, info bus, kidung & materi, persiapan, doa harian & formulir Minat FTTI.' }
 ];
 

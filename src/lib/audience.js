@@ -2,7 +2,7 @@
 // atau versi khusus peserta; konten internal tim & data pribadi tim tidak ditampilkan.
 import { PESERTA_COUNTDOWNS } from '../data/defaults.js';
 
-export const isTeamRole = (roleId) => Boolean(roleId) && roleId !== 'peserta';
+export const isTeamRole = (roleId) => Boolean(roleId) && roleId !== 'peserta' && roleId !== 'bus';
 
 // Jadwal: tim melihat 'all' + 'team'; peserta melihat 'all' + 'peserta'
 export function scheduleFor(list, view) {

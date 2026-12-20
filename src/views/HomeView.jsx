@@ -3,6 +3,7 @@ import {
   Sparkles, Flame, Presentation, Timer, Users, Backpack, Clock, ArrowRight, Compass, Phone, Bus, Heart, Activity, Radio, X, Check, Plus
 } from 'lucide-react';
 import { useApp } from '../context.js';
+import InstallCard from '../components/InstallCard.jsx';
 import { Glass, GradIcon, Btn, CardHeader, TextInput, Select, Field, Pill, Inset, EmptyState } from '../components/ui.jsx';
 import { countdownTo, cx, relativeTime, uid } from '../lib/utils.js';
 import { ROLE_LABELS } from '../../shared/permissions.js';
@@ -75,6 +76,7 @@ export default function HomeView() {
 
   return (
     <div className="space-y-5 lg:space-y-6">
+      <InstallCard />
       {/* HERO */}
       <section className={cx('relative overflow-hidden rounded-[2rem] bg-gradient-to-br p-6 text-white shadow-2xl sm:p-8', theme.hero)}>
         <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/20 blur-3xl" />

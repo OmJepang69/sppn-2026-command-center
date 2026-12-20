@@ -383,7 +383,7 @@ function MenusTab({ focusId }) {
               <div className="mt-4">
                 <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">Peran yang boleh mengisi Checklist Tim (selain Koordinator)</div>
                 <div className="flex flex-wrap gap-2">
-                  {TEAM_ROLES.filter((r) => r.id !== 'koordinator').map((r) => {
+                  {TEAM_ROLES.filter((r) => r.id !== 'koordinator' && r.id !== 'bus').map((r) => {
                     const on = draft.editRoles.includes(r.id);
                     return (
                       <button

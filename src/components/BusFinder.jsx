@@ -6,13 +6,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bus, Search, Loader2, MapPin, UserRound, Clock, RefreshCw, ChevronDown, Info, CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Btn, TextInput, Inset, Pill } from './ui.jsx';
-import { cx } from '../lib/utils.js';
+import { cx, readLocal, writeLocal } from '../lib/utils.js';
 import { BUS_GROUPS, busLegs } from '../lib/audience.js';
 
 const PHASES = [
   { leg: 'depart', label: 'Berangkat', sub: 'Jakarta → Bandung • 24 Des' },
   { leg: 'return', label: 'Pulang', sub: 'Bandung → Jakarta • 26 Des' }
 ];
+
+// Ringkasan bus (titik kumpul, PIC, keterangan — tanpa data pribadi) disimpan di perangkat
+// agar "Bus Saya" tetap lengkap saat tidak ada sinyal.
+const LS_BUS_CACHE = 'sppn_v3_bus_cache';
 
 export const BUS_QUESTION = 'Apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang)?';
 
@@ -105,7 +109,11 @@ export default function BusFinder({ className = '' }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [matches, setMatches] = useState(null);
-  const [buses, setBuses] = useState([]);
+  const [buses, setBuses] = useState(() => {
+    const c = readLocal(LS_BUS_CACHE, null);
+    return c && Array.isArray(c.buses) ? c.buses : [];
+  });
+  const [cachedAt, setCachedAt] = useState(() => readLocal(LS_BUS_CACHE, null)?.at || 0);
   const [showAll, setShowAll] = useState(false);
   const autoRan = useRef(false);
 
@@ -116,10 +124,13 @@ export default function BusFinder({ className = '' }) {
       const res = await store.fetchBus(query);
       setBusy(false);
       if (!res.ok) {
-        setErr(res.error);
+        // Saat offline tetap tampilkan data tersimpan tanpa pesan galat yang menakutkan
+        setErr(res.offline && readLocal(LS_BUS_CACHE, null)?.buses?.length ? '' : res.error);
         return;
       }
       setBuses(res.buses || []);
+      setCachedAt(0);
+      if (Array.isArray(res.buses) && res.buses.length) writeLocal(LS_BUS_CACHE, { buses: res.buses, at: Date.now() });
       if (query) setMatches(res.matches || []);
     },
     [store]
@@ -249,6 +260,11 @@ export default function BusFinder({ className = '' }) {
         </form>
       )}
 
+      {cachedAt > 0 && !busy && (
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          Data bus tersimpan di perangkat ({new Date(cachedAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}).
+        </p>
+      )}
       {err && (
         <div role="alert" className="rounded-2xl bg-rose-500/10 px-3.5 py-2.5 text-sm font-bold text-rose-700 dark:text-rose-300">
           {err}

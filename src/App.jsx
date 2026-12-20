@@ -8,7 +8,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import {
   LayoutDashboard, CalendarDays, Users, Presentation, Backpack, Timer, BedDouble, BookOpen, ListChecks, Bus, ScrollText, Search, Sun, Moon,
   LogOut, Wand2, PanelLeftClose, PanelLeftOpen, Menu, X, Plus, Radio, Wifi, WifiOff, CloudOff, Loader2, Phone, Megaphone, Clock, RefreshCw,
-  Activity, ChevronRight, Radar, HeartHandshake, Music4
+  Activity, ChevronRight, Radar, HeartHandshake, Music4, ClipboardCheck
 } from 'lucide-react';
 import { AppContext } from './context.js';
 import { useTeamStore } from './hooks/useTeamStore.js';
@@ -19,8 +19,8 @@ import { APP_THEMES, TEAM_ROLES, GROUP_STUDY_PHASES } from './data/defaults.js';
 import { BERITA_DATA } from './data/berita.js';
 import { computeMetrics } from './lib/metrics.js';
 import { filterForPeserta, scheduleFor } from './lib/audience.js';
-import { cx, formatTimer, playChime, relativeTime, writeLocal } from './lib/utils.js';
-import { ROLE_LABELS } from '../shared/permissions.js';
+import { cx, formatTimer, playChime, relativeTime, readLocal, writeLocal } from './lib/utils.js';
+import { ROLE_LABELS, isLimitedRole } from '../shared/permissions.js';
 import HomeView from './views/HomeView.jsx';
 import { ScheduleView, TimerView, RoomView } from './views/FlowViews.jsx';
 import FttiView from './views/FttiView.jsx';
@@ -29,12 +29,14 @@ import CustomMenuView from './views/CustomMenuView.jsx';
 import MembersView, { countOnline } from './views/MembersView.jsx';
 import ActivityFeed, { useTick } from './components/ActivityFeed.jsx';
 import LoginScreen, { LS_ENTRY } from './views/LoginScreen.jsx';
+import { useUpdateAvailable, applyUpdate } from './lib/pwa.js';
 import PesertaHome from './views/PesertaHome.jsx';
 
 const PptView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.PptView })));
 const BeritaView = lazy(() => import('./views/PptViews.jsx').then((m) => ({ default: m.BeritaView })));
 const AdminStudio = lazy(() => import('./views/AdminStudio.jsx'));
 const MinatView = lazy(() => import('./views/MinatView.jsx'));
+const BusCheckView = lazy(() => import('./views/BusCheckView.jsx'));
 
 // ---------------- Navigasi ----------------
 const BASE_NAV = [
@@ -108,6 +110,20 @@ const PESERTA_NAV = [
   }
 ];
 const PESERTA_TABS = new Set(PESERTA_NAV.map((n) => n.id));
+
+// Absensi naik bus: PIC Bus (menu peserta + Absensi Bus) & Koordinator (menu tambahan)
+const BUSCHECK_NAV = { id: 'buscheck', label: 'Absensi Bus', short: 'Absensi', icon: ClipboardCheck, gradient: 'from-orange-400 to-amber-600' };
+const BUS_PIC_NAV = [PESERTA_NAV[0], BUSCHECK_NAV, ...PESERTA_NAV.slice(1).map((n) => (n.id === 'ftti' ? { ...n, noBar: true } : n))];
+const BUS_PIC_TABS = new Set(BUS_PIC_NAV.map((n) => n.id));
+
+const LS_GROUP_SENT = 'sppn_v3_busgroup_sent';
+
+function teamNav(isAdmin, onlineCount) {
+  const list = BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n));
+  // Koordinator: pantau absensi bus (menu samping, tidak di bilah bawah HP)
+  if (isAdmin) list.splice(list.findIndex((n) => n.id === 'team') + 1, 0, { ...BUSCHECK_NAV, noBar: true });
+  return list;
+}
 
 function parseHash() {
   const raw = (window.location.hash || '').replace(/^#\/?/, '');
@@ -483,7 +499,11 @@ export default function App() {
 
   const store = useTeamStore({ notify: toast });
   const { personal, update, replace: replacePersonal } = usePersonal();
-  const isPeserta = store.session?.roleId === 'peserta';
+  // Peran terbatas (Peserta & PIC Bus) memakai tampilan peserta
+  const isPeserta = isLimitedRole(store.session?.roleId);
+  const isBusPic = store.session?.roleId === 'bus';
+  const busGroup = personal.busGroup || (isBusPic ? 'jakarta' : '');
+  const updateReady = useUpdateAvailable();
   // Ingat panel masuk terakhir di perangkat ini (tim ⇄ peserta) untuk saat logout berikutnya
   useEffect(() => {
     if (!store.session?.roleId) return;
@@ -491,10 +511,21 @@ export default function App() {
     // tautan panel masuk (#/peserta, #/p, #/tim) dirapikan menjadi #/home setelah masuk
     if (/^#\/?(peserta|p|tim)(\/|$)/.test(window.location.hash)) window.history.replaceState(null, '', '#/home');
   }, [store.session?.roleId]);
+  // Rekap jumlah pilihan bus (anonim): kirim pilihan peserta sekali per perubahan
+  const sentGroupKey = store.session?.roleId === 'peserta' && store.mode === 'secure' && personal.busGroup ? `${store.session.memberKey}|${personal.busGroup}` : '';
+  useEffect(() => {
+    if (!sentGroupKey || readLocal(LS_GROUP_SENT, '') === sentGroupKey || !navigator.onLine) return undefined;
+    const t = setTimeout(async () => {
+      const res = await store.sendBusGroup(personal.busGroup);
+      if (res.ok) writeLocal(LS_GROUP_SENT, sentGroupKey);
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sentGroupKey, store.online]);
   // Peserta hanya menerima konten untuk semua/peserta — data internal tim disaring di sini
   const shared = useMemo(
-    () => (isPeserta ? filterForPeserta(store.shared, { busGroup: personal.busGroup }) : store.shared),
-    [isPeserta, store.shared, personal.busGroup]
+    () => (isPeserta ? filterForPeserta(store.shared, { busGroup }) : store.shared),
+    [isPeserta, store.shared, busGroup]
   );
   const theme = APP_THEMES[shared.event.theme] || APP_THEMES.aurora;
   const isDark = personal.darkMode;
@@ -572,14 +603,15 @@ export default function App() {
 
   const nav = useMemo(
     () => [
-      ...(isPeserta ? PESERTA_NAV : BASE_NAV.map((n) => (n.id === 'team' ? { ...n, badge: onlineCount || null } : n))),
+      ...(isBusPic ? BUS_PIC_NAV : isPeserta ? PESERTA_NAV : teamNav(isAdmin, onlineCount)),
       ...shared.customMenus.map((m) => ({ id: `custom:${m.id}`, label: m.name, short: m.name, icon: iconByName(m.icon), gradient: gradientOf(m.color) }))
     ],
-    [shared.customMenus, onlineCount, isPeserta]
+    [shared.customMenus, onlineCount, isPeserta, isBusPic, isAdmin]
   );
-  const barNav = (isPeserta ? PESERTA_NAV : BASE_NAV).filter((t) => !t.noBar);
+  const barNav = (isBusPic ? BUS_PIC_NAV : isPeserta ? PESERTA_NAV : BASE_NAV).filter((t) => !t.noBar);
   // Peserta: tab di luar akses dialihkan ke beranda (menu kustom yang terlihat tetap boleh)
-  const allowedForPeserta = PESERTA_TABS.has(route.tab) || (route.tab.startsWith('custom:') && shared.customMenus.some((m) => `custom:${m.id}` === route.tab));
+  const allowedForPeserta =
+    (isBusPic ? BUS_PIC_TABS : PESERTA_TABS).has(route.tab) || (route.tab.startsWith('custom:') && shared.customMenus.some((m) => `custom:${m.id}` === route.tab));
   const tab = isPeserta && !allowedForPeserta ? 'home' : route.tab;
 
   const currentNav = nav.find((n) => n.id === tab) || (tab === 'admin' ? null : nav[0]);
@@ -641,6 +673,7 @@ export default function App() {
   if (isPeserta) {
     if (tab.startsWith('custom:')) page = <CustomMenuView menuId={tab.slice(7)} />;
     else if (tab === 'flow') page = <ScheduleView />;
+    else if (tab === 'buscheck') page = <BusCheckView />;
     else if (tab === 'ftti') page = <MinatView />;
     else if (tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
     else if (tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
@@ -650,6 +683,7 @@ export default function App() {
   else if (route.tab === 'flow') page = sub === 'timer' ? <TimerView /> : sub === 'room' ? <RoomView /> : <ScheduleView />;
   else if (route.tab === 'ftti') page = sub === 'minat' ? <MinatView /> : <FttiView />;
   else if (route.tab === 'team') page = <MembersView />;
+  else if (route.tab === 'buscheck' && isAdmin) page = <BusCheckView />;
   else if (route.tab === 'ppt') page = sub === 'berita' ? <BeritaView /> : <PptView />;
   else if (route.tab === 'prep') page = sub === 'transport' ? <TransportView /> : sub === 'rules' ? <RulesView /> : <PackingView />;
   else page = <HomeView />;
@@ -729,6 +763,17 @@ export default function App() {
                   <p className="min-w-0 flex-1 text-[15px] font-bold leading-snug">{banner.text}</p>
                   <button aria-label="Sembunyikan pengumuman" onClick={() => setBannerHidden(banner.text)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-black/10">
                     <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+            {updateReady && (
+              <div className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white">
+                <div className="mx-auto flex w-full max-w-[1640px] items-center gap-3 px-3 py-2 sm:px-5 lg:px-8">
+                  <RefreshCw className="h-5 w-5 shrink-0" />
+                  <p className="min-w-0 flex-1 text-sm font-bold leading-snug">Versi baru aplikasi tersedia.</p>
+                  <button onClick={applyUpdate} className="min-h-9 shrink-0 rounded-xl bg-white/20 px-3 text-sm font-extrabold hover:bg-white/30">
+                    Muat ulang
                   </button>
                 </div>
               </div>

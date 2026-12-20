@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2, Circle, Clock, BookOpen, Presentation, Timer as TimerIcon, MessageSquare, Plus, Pencil, Trash2, ArrowUp, ArrowDown,
-  Play, Pause, SkipBack, SkipForward, RotateCcw, Volume2, VolumeX, CalendarDays, BedDouble, HeartHandshake, Minus, Lock
+  Play, Pause, SkipBack, SkipForward, RotateCcw, Volume2, VolumeX, CalendarDays, BedDouble, HeartHandshake, Minus, Lock, CalendarPlus, Download, ExternalLink
 } from 'lucide-react';
 import { useApp } from '../context.js';
 import {
@@ -11,7 +11,8 @@ import { SCHEDULE_CATEGORIES, GROUP_STUDY_PHASES, AUDIENCE_LABELS } from '../dat
 import { scheduleFor } from '../lib/audience.js';
 import RichText from '../components/RichText.jsx';
 import { BERITA_DATA } from '../data/berita.js';
-import { cx, formatTimer, uid, moveItem, relativeTime } from '../lib/utils.js';
+import { cx, formatTimer, uid, moveItem, relativeTime, downloadFile } from '../lib/utils.js';
+import { buildIcs, googleCalendarUrl, eventTimes } from '../lib/calendar.js';
 
 // ============================================================================
 // JADWAL HARIAN (status & catatan = pribadi; isi agenda = dikelola Koordinator)
@@ -119,6 +120,104 @@ function AgendaModal({ open, onClose, initial, onSave, days, hymns }) {
   );
 }
 
+
+// ============================================================================
+// SIMPAN KE KALENDER HP (.ics + Google Calendar) — dengan pengingat
+// ============================================================================
+const REMINDERS = [
+  [0, 'Tanpa pengingat'],
+  [10, '10 menit sebelumnya'],
+  [15, '15 menit sebelumnya'],
+  [30, '30 menit sebelumnya'],
+  [60, '1 jam sebelumnya']
+];
+
+function CalendarModal({ req, onClose, days, location, toast }) {
+  const [scope, setScope] = useState('all');
+  const [reminder, setReminder] = useState(15);
+  useEffect(() => {
+    if (req) setScope(req.single ? 'single' : 'all');
+  }, [req]);
+  if (!req) return null;
+  const items = (req.single ? [req.single] : scope === 'day' ? req.dayItems : req.allItems).filter((i) => eventTimes(i, days));
+  const appUrl = typeof window !== 'undefined' ? `${window.location.origin}/#/flow` : '';
+  const download = () => {
+    const { ics, count } = buildIcs(items, { days, location, reminderMin: reminder, appUrl });
+    if (!count) return toast('Tidak ada agenda bertanggal untuk disimpan.');
+    const name = req.single ? `sppn2026-${String(req.single.title).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)}.ics` : 'jadwal-sppn-2026.ics';
+    downloadFile(name, ics, 'text/calendar;charset=utf-8');
+    toast(`${count} agenda disiapkan. Buka berkasnya untuk menambahkan ke kalender.`);
+  };
+  const gUrl = req.single ? googleCalendarUrl(req.single, { days, location, appUrl }) : '';
+  return (
+    <Modal open onClose={onClose} title="Simpan ke Kalender HP" icon={CalendarPlus} gradient="from-sky-400 to-blue-600">
+      <div className="space-y-4">
+        {req.single ? (
+          <Inset className="p-3.5">
+            <div className="font-mono text-sm font-extrabold text-slate-700 dark:text-slate-200">{req.single.time}</div>
+            <div className="text-[15px] font-extrabold text-slate-900 dark:text-white">{req.single.title}</div>
+          </Inset>
+        ) : (
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Agenda yang disimpan">
+            {[
+              ['all', `Semua hari (${req.allItems.length})`],
+              ['day', `Hari terpilih (${req.dayItems.length})`]
+            ].map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={scope === k}
+                onClick={() => setScope(k)}
+                className={cx('min-h-10 rounded-xl px-3.5 text-sm font-bold transition', scope === k ? 'bg-sky-600 text-white shadow' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300')}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+        )}
+        <Field label="Pengingat" hint="Agenda bus otomatis diingatkan minimal 1 jam sebelumnya.">
+          <Select value={reminder} onChange={(e) => setReminder(Number(e.target.value))}>
+            {REMINDERS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <div className="flex flex-wrap gap-2">
+          <Btn icon={Download} onClick={download} disabled={!items.length}>
+            Unduh .ics ({items.length} agenda)
+          </Btn>
+          {gUrl && (
+            <a
+              href={gUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/60 px-4 text-sm font-bold text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+            >
+              <ExternalLink className="h-4 w-4" /> Google Calendar
+            </a>
+          )}
+        </div>
+        <ul className="space-y-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+          <li>
+            <b>iPhone:</b> ketuk “Unduh .ics” → “Tambahkan Semua” ke Kalender.
+          </li>
+          <li>
+            <b>Android:</b> {req.single ? 'pakai tombol “Google Calendar”' : 'buka tombol “Kalender” di tiap agenda untuk Google Calendar'}, atau buka berkas .ics dengan aplikasi kalender HP
+            (mis. Samsung Calendar).
+          </li>
+          <li>
+            <b>Komputer:</b> impor berkas .ics di Google Calendar / Outlook.
+          </li>
+        </ul>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Bila jadwal diubah panitia, simpan ulang — agenda yang sama akan diperbarui (tidak dobel) di kebanyakan aplikasi kalender.</p>
+      </div>
+    </Modal>
+  );
+}
+
 export function ScheduleView() {
   const { shared, personal, update, store, go, openHymn, openBerita, routeParams, toast, isPeserta } = useApp();
   // Tim melihat versi tim (bisa beralih ke pratinjau versi peserta); peserta hanya versi peserta
@@ -133,6 +232,7 @@ export function ScheduleView() {
   const [filter, setFilter] = useState('all');
   const [noteOpen, setNoteOpen] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [calReq, setCalReq] = useState(null);
   const canEdit = store.canEdit('schedule') && !isPeserta;
   const usedCats = useMemo(() => new Set(viewSchedule.map((s) => s.category)), [viewSchedule]);
 
@@ -233,6 +333,10 @@ export function ScheduleView() {
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Btn variant="ghost" icon={CalendarPlus} onClick={() => setCalReq({ allItems: viewSchedule, dayItems: list })}>
+          Simpan ke Kalender
+        </Btn>
         {canEdit && (
           <Btn
             icon={Plus}
@@ -243,6 +347,7 @@ export function ScheduleView() {
             Tambah Agenda
           </Btn>
         )}
+        </div>
       </div>
 
       <div className="grid gap-3 xl:grid-cols-2">
@@ -300,6 +405,9 @@ export function ScheduleView() {
                     <Btn size="sm" variant="ghost" icon={MessageSquare} onClick={() => setNoteOpen(noteOpen === item.id ? null : item.id)}>
                       {note ? 'Catatan ✓' : 'Catatan'}
                     </Btn>
+                    <Btn size="sm" variant="ghost" icon={CalendarPlus} onClick={() => setCalReq({ single: item })} aria-label={`Simpan ${item.title} ke kalender`}>
+                      Kalender
+                    </Btn>
                   </div>
                   {noteOpen === item.id && (
                     <TextArea
@@ -325,6 +433,7 @@ export function ScheduleView() {
         })}
       </div>
 
+      <CalendarModal req={calReq} onClose={() => setCalReq(null)} days={shared.event.days} location={shared.location} toast={toast} />
       <AgendaModal open={Boolean(editing)} initial={editing} days={days} hymns={shared.hymnsPpt} onClose={() => setEditing(null)} onSave={saveAgenda} />
     </div>
   );

@@ -3,7 +3,7 @@
 // Server adalah penegak utama; UI hanya menyembunyikan tombol yang tidak berhak.
 // ============================================================================
 
-export const ROLE_IDS = ['koordinator', 'musik', 'gt', 'corner', 'kamera', 'kesaksian', 'peserta'];
+export const ROLE_IDS = ['koordinator', 'musik', 'gt', 'corner', 'kamera', 'kesaksian', 'bus', 'peserta'];
 
 export const ROLE_LABELS = {
   koordinator: 'Koordinator / Admin',
@@ -12,8 +12,15 @@ export const ROLE_LABELS = {
   corner: 'FTT Corner & Piket',
   kamera: 'Kamera & Dokumentasi',
   kesaksian: 'Tim Kesaksian',
+  bus: 'PIC Bus Rombongan',
   peserta: 'Peserta / Pemuda'
 };
+
+// Peran berakses terbatas: hanya melihat menu peserta (tanpa data internal tim).
+// PIC Bus = peserta + menu "Absensi Bus" untuk mencentang penumpang yang sudah naik.
+export const LIMITED_ROLES = ['peserta', 'bus'];
+export const isLimitedRole = (roleId) => LIMITED_ROLES.includes(roleId);
+export const canBusCheck = (roleId) => roleId === 'koordinator' || roleId === 'bus';
 
 // Bagian data bersama (path di database) & peran yang boleh mengubahnya.
 // Koordinator selalu boleh mengubah semua bagian.

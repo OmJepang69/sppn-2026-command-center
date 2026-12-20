@@ -2,7 +2,7 @@
 //   GET               : log aktivitas, anggota terdaftar/online, log pendampingan pemuda
 //   POST {beat:true}  : detak kehadiran (presence) + kembalikan data yang sama
 // Data ini tidak lagi tersimpan di node publik sehingga tidak bisa dibaca tanpa login.
-import { allowMethods, send, readJsonBody, requireSession, fbPatch, STATE_PATH } from './_lib/core.js';
+import { allowMethods, send, readJsonBody, requireSession, fbPatch, STATE_PATH, isLimitedRole } from './_lib/core.js';
 import { migrateTeamData, readTeamData, writePresence, pruneTeamData } from './_lib/team.js';
 
 const hits = new Map();
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     const ctx = await requireSession(req, res);
     if (!ctx) return;
     const { session } = ctx;
-    if (session.r === 'peserta') return send(res, 403, { error: 'Data internal tim khusus tim pelayanan.' });
+    if (isLimitedRole(session.r)) return send(res, 403, { error: 'Data internal tim khusus tim pelayanan.' });
     if (limited(`mk:${session.mk}`, 60, 60_000)) return send(res, 429, { error: 'Terlalu sering memuat. Tunggu sebentar.' });
     await migrateTeamData();
     if (req.method === 'POST') {

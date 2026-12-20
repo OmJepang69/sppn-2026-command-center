@@ -18,7 +18,9 @@ import {
   canEditCustomMenuState,
   memberKeyOf,
   isSafeUrl,
-  isSafeKey
+  isSafeKey,
+  isLimitedRole,
+  canBusCheck
 } from '../../shared/permissions.js';
 
 const DEFAULT_DB_URL = 'https://church-need-3d4d1-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -75,6 +77,11 @@ function sessionKey() {
   // Turunan dari kredensial server (tetap rahasia), agar setup cukup 1-2 env var.
   const base = DB_SECRET || SERVICE_ACCOUNT?.private_key || '';
   return crypto.createHash('sha256').update(`sppn-session-v3:${base}`).digest('hex');
+}
+
+// Kunci anonim (HMAC rahasia server) — tidak dapat ditebak dari nama tanpa secret server
+export function anonKey(text, len = 20) {
+  return crypto.createHmac('sha256', sessionKey()).update(`anon:${text}`).digest('hex').slice(0, len);
 }
 
 // ---------------------------------------------------------------------------
@@ -441,5 +448,7 @@ export {
   canEditSection,
   canEditCustomMenuState,
   memberKeyOf,
-  isSafeKey
+  isSafeKey,
+  isLimitedRole,
+  canBusCheck
 };

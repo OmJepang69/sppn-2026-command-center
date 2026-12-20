@@ -31,4 +31,4 @@ export const gradientOf = (color) => (MENU_COLORS[color] || MENU_COLORS.indigo).
 
 // Ikon peran (login & panel akses)
 import { Store, MessageSquare, UserRound } from 'lucide-react';
-export const ROLE_ICONS = { ShieldCheck, Music, Users, Store, Camera, MessageSquare, UserRound };
+export const ROLE_ICONS = { ShieldCheck, Music, Users, Store, Camera, MessageSquare, UserRound, Bus };

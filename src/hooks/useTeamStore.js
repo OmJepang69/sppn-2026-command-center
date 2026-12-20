@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeShared, setIn, splitPath } from '../lib/normalize.js';
 import { readLocal, writeLocal, removeLocal, uid } from '../lib/utils.js';
-import { canEditSection, canEditCustomMenuState, memberKeyOf, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
+import { canEditSection, canEditCustomMenuState, memberKeyOf, isLimitedRole, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
 import { validateInterest } from '../../shared/forms.js';
 import { DEFAULT_SHARED } from '../data/defaults.js';
 
@@ -38,7 +38,8 @@ const DEFAULT_LOCAL_PINS = {
   gt: '2222',
   corner: '3333',
   kamera: '4444',
-  kesaksian: '5555'
+  kesaksian: '5555',
+  bus: '6666'
 };
 
 async function sha256(text) {
@@ -59,7 +60,18 @@ async function sha256(text) {
 
 async function loadLocalPins() {
   const saved = readLocal(LS_LOCAL_PINS, null);
-  if (saved && saved.koordinator) return saved;
+  if (saved && saved.koordinator) {
+    // peran baru (mis. PIC Bus) ditambahkan ke data PIN lama
+    let changed = false;
+    for (const r of ROLE_IDS) {
+      if (!saved[r]) {
+        saved[r] = { mode: 'pin', hash: await sha256(DEFAULT_LOCAL_PINS[r] || '0000'), isDefault: true };
+        changed = true;
+      }
+    }
+    if (changed) writeLocal(LS_LOCAL_PINS, saved);
+    return saved;
+  }
   const pins = {};
   for (const r of ROLE_IDS) {
     if (r === 'peserta') pins[r] = { mode: 'open' };
@@ -255,7 +267,7 @@ export function useTeamStore({ notify }) {
   // Peserta & layar login memakai "sinkron hemat": tidak membuka koneksi streaming
   // (Firebase paket gratis membatasi ±100 koneksi serentak). Cukup cek penanda kecil
   // meta/contentAt tiap 2 menit; data lengkap ditarik hanya bila konten berubah.
-  const liteSync = !session || session.roleId === 'peserta';
+  const liteSync = !session || isLimitedRole(session.roleId);
 
   useEffect(() => {
     if (mode !== 'secure' || !stateUrl || !liteSync) return undefined;
@@ -373,11 +385,11 @@ export function useTeamStore({ notify }) {
 
   // ---------- 4b. Data internal tim privat (khusus tim, mode secure) ----------
   // Disegarkan saat penanda publik meta/teamAt berubah (via stream) + detak kehadiran tiap 2 menit.
-  const isTeamSession = Boolean(session) && session.roleId !== 'peserta';
+  const isTeamSession = Boolean(session) && !isLimitedRole(session.roleId);
   const teamAt = Number(doc?.meta?.teamAt) || 0;
   const loadLogs = useCallback(async (beat = false) => {
     const s = sessionRef.current;
-    if (mode !== 'secure' || !s?.token || s.roleId === 'peserta') return false;
+    if (mode !== 'secure' || !s?.token || isLimitedRole(s.roleId)) return false;
     setLogsStatus((st) => (st === 'ok' ? st : 'loading'));
     try {
       const res = await fetch('/api/team', {
@@ -563,7 +575,7 @@ export function useTeamStore({ notify }) {
   // ---------- 7. Kehadiran (presence) ----------
   useEffect(() => {
     // Peserta tidak mengirim kehadiran (privasi & hemat kuota); daftar Anggota Live khusus tim
-    if (!session || mode === 'detecting' || session.roleId === 'peserta') return undefined;
+    if (!session || mode === 'detecting' || isLimitedRole(session.roleId)) return undefined;
     const beat = () => {
       if (document.visibilityState !== 'visible') return;
       if (mode === 'secure' && session.token && navigator.onLine) {
@@ -704,16 +716,19 @@ export function useTeamStore({ notify }) {
   const logout = useCallback(() => {
     const s = sessionRef.current;
     // Tandai "keluar" di daftar anggota (tanpa menunggu jawaban server)
-    if (mode === 'secure' && s?.token && s.roleId !== 'peserta' && navigator.onLine) {
+    if (mode === 'secure' && s?.token && !isLimitedRole(s.roleId) && navigator.onLine) {
       fetch('/api/write', {
         method: 'POST',
         keepalive: true,
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
         body: JSON.stringify({ ops: [{ path: `presence/${s.memberKey}`, value: false }] })
       }).catch(() => {});
-    } else if (mode === 'local' && s && s.roleId !== 'peserta') {
+    } else if (mode === 'local' && s && !isLimitedRole(s.roleId)) {
       writeLocalDoc(setIn(docRef.current, ['presence', s.memberKey], { name: s.name, roleId: s.roleId, lastSeen: Date.now(), offline: true }));
     }
+    // daftar penumpang bus (nama) tidak ditinggalkan di perangkat setelah keluar
+    removeLocal('sppn_v3_buscheck_cache');
+    removeLocal('sppn_v3_buscheck_pending');
     setSession(null);
   }, [mode, writeLocalDoc]);
 
@@ -785,11 +800,40 @@ export function useTeamStore({ notify }) {
         }
         return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || 'Data bus belum dapat dimuat.' };
       } catch {
-        return { ok: false, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+        return { ok: false, offline: true, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
       }
     },
     [mode]
   );
+  // Absensi naik bus (PIC Bus/Koordinator) & rekap pilihan bus anonim
+  const busApi = useCallback(
+    async (method, { query = '', body } = {}) => {
+      const s = sessionRef.current;
+      if (!s) return { ok: false, error: 'Silakan login terlebih dahulu.' };
+      if (mode !== 'secure') return { ok: false, error: 'Fitur ini tersedia saat aplikasi tersambung ke server.' };
+      try {
+        const res = await fetch(`/api/bus${query}`, {
+          method,
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}` },
+          body: body ? JSON.stringify(body) : undefined
+        });
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          setSession(null);
+          notifyRef.current?.(json.error || 'Sesi berakhir. Silakan login ulang.');
+        }
+        return res.ok ? { ok: true, ...json } : { ok: false, status: res.status, error: json.error || 'Server menolak permintaan.' };
+      } catch {
+        return { ok: false, offline: true, error: 'Tidak dapat menghubungi server. Periksa koneksi internet.' };
+      }
+    },
+    [mode]
+  );
+  const fetchBusRoster = useCallback(() => busApi('GET', { query: '?roster=1' }), [busApi]);
+  const setBusCheck = useCallback((leg, id, value) => busApi('POST', { body: { action: 'check', leg, id, value: Boolean(value) } }), [busApi]);
+  const resetBusChecks = useCallback((leg) => busApi('POST', { body: { action: 'reset', leg } }), [busApi]);
+  const sendBusGroup = useCallback((group) => busApi('POST', { body: { action: 'group', group: group || '' } }), [busApi]);
   const submitInterest = useCallback((data, id, form) => interestApi('POST', { id: id || undefined, data }, form), [interestApi]);
   const listInterest = useCallback(() => interestApi('GET'), [interestApi]);
   const deleteInterest = useCallback((id) => interestApi('POST', { action: 'delete', id }), [interestApi]);
@@ -942,6 +986,10 @@ export function useTeamStore({ notify }) {
     removeMember,
     submitInterest,
     fetchBus,
+    fetchBusRoster,
+    setBusCheck,
+    resetBusChecks,
+    sendBusGroup,
     listInterest,
     deleteInterest,
     canEdit,

@@ -15,6 +15,7 @@ import {
   SECTION_KEYS,
   ROLE_LABELS,
   canEditSection,
+  isLimitedRole,
   canEditCustomMenuState,
   sanitizeValue,
   validateSection,
@@ -113,7 +114,7 @@ export default async function handler(req, res) {
       // 2) Log pendampingan pemuda (data pribadi pemuda) → disimpan di node PRIVAT.
       //    Tim pelayanan boleh menambah; ubah/hapus hanya pemilik/koordinator.
       if (root === 'shepherdingLogs') {
-        if (session.r === 'peserta') throw fail(403, 'Log pendampingan khusus tim pelayanan.');
+        if (isLimitedRole(session.r)) throw fail(403, 'Log pendampingan khusus tim pelayanan.');
         const existing = await fbGet(`${SHEPHERD_PATH}/${key}`);
         if (op.value === null) {
           if (existing && existing.byKey !== session.mk && session.r !== 'koordinator') {
@@ -162,7 +163,7 @@ export default async function handler(req, res) {
       // 4) Kehadiran (presence) — hanya untuk diri sendiri. value false = keluar (logout)
       if (root === 'presence') {
         if (key !== session.mk) throw fail(403, 'Presence hanya untuk sesi sendiri.');
-        if (session.r === 'peserta') continue; // daftar anggota khusus tim
+        if (isLimitedRole(session.r)) continue; // daftar anggota khusus tim
         presenceOp = op.value === false ? 'offline' : 'online';
         continue;
       }

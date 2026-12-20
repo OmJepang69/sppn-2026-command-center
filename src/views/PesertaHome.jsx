@@ -5,6 +5,7 @@ import {
   Sparkles, CalendarDays, HeartHandshake, Music4, Backpack, Clock, ArrowRight, Bus, MapPin, Phone, ShieldAlert, ScrollText, BadgeCheck, BookOpen
 } from 'lucide-react';
 import { useApp } from '../context.js';
+import InstallCard from '../components/InstallCard.jsx';
 import { Glass, GradIcon, Btn, CardHeader, Pill } from '../components/ui.jsx';
 import RichText from '../components/RichText.jsx';
 import BusFinder, { BusGroupAsk, BusGroupStatus } from '../components/BusFinder.jsx';
@@ -47,6 +48,7 @@ export default function PesertaHome() {
 
   return (
     <div className="space-y-5 lg:space-y-6">
+      <InstallCard />
       {/* HERO */}
       <section className={cx('relative overflow-hidden rounded-[2rem] bg-gradient-to-br p-6 text-white shadow-2xl sm:p-8', theme.hero)}>
         <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/20 blur-3xl" />
