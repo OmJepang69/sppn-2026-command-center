@@ -2,6 +2,9 @@
 // Dimuat hanya saat bahasa English dipilih. Koordinator dapat menimpa per teks di Admin Studio → Bahasa / English.
 // Lirik kidung sengaja tidak diterjemahkan di sini.
 export default {
+ "Tanggal Mempersembahkan Diri": "Date of Consecration",
+ "Tanda Tangan": "Signature",
+ "Saya mempersembahkan diri untuk mengikuti FTTI selama 2 tahun untuk diperlengkapi bagi pembangunan tubuh Kristus": "I consecrate myself to attend the FTTI for 2 years to be equipped for the building up of the Body of Christ",
  "Efata ID": "Efata ID",
  "Jenis Kelamin": "Gender",
  "Tanggal Lahir": "Date of Birth",

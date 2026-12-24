@@ -189,6 +189,8 @@ function InterestRecap() {
       L('Perkiraan Masuk FTTI (JAN/JUN)', 'Expected FTTI intake (JAN/JUN)'),
       L('Tahun Masuk FTTI', 'FTTI intake year'),
       tr(lb.regYear),
+      tr(lb.pledgeDate),
+      L('Pernyataan Ditandatangani', 'Statement Signed'),
       tr(form.co.title),
       ...extra.map((c) => tr(c.label)),
       L('Diisi Oleh', 'Filled in by'),
@@ -211,6 +213,8 @@ function InterestRecap() {
       x.intake ? x.intake.toUpperCase() : '',
       x.trainingYear,
       x.regYear,
+      x.at ? new Date(x.at + 7 * 3600_000).toISOString().slice(0, 10) : '',
+      x.pledge ? L('Ya', 'Yes') : L('Tidak', 'No'),
       x.joinCO ? L('Ya', 'Yes') : L('Tidak', 'No'),
       ...extra.map((c) => (x.answers?.[c.id] === true ? L('Ya', 'Yes') : x.answers?.[c.id] ?? '')),
       x.by,
@@ -314,6 +318,7 @@ function InterestRecap() {
                   <span className="text-[15px] font-extrabold text-slate-900 dark:text-white">{x.name}</span>
                   <Pill className="bg-slate-500/10 text-slate-600 dark:text-slate-300">{x.gender === 'saudari' ? L('Saudari', 'Sister') : L('Saudara', 'Brother')}</Pill>
                   {x.joinCO && <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">{tr(form.co.title)}</Pill>}
+                  {x.pledge && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{L('Ditandatangani', 'Signed')}</Pill>}
                 </div>
                 <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                   {L('Lokal', 'Locality')} {x.local}

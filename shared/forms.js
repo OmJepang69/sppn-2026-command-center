@@ -41,6 +41,8 @@ export const DEFAULT_INTEREST_FORM = {
     semester: 'Semester / Kelas',
     entryYear: 'Tahun Masuk Kuliah',
     trainingYear: 'Perkiraan Masuk FTTI',
+    pledgeDate: 'Tanggal Mempersembahkan Diri',
+    signature: 'Tanda Tangan',
     regYear: 'Tahun Mendaftar'
   },
   localPlaceholder: 'cth: Jakarta, Bekasi, Tangerang',
@@ -67,6 +69,7 @@ export const DEFAULT_INTEREST_FORM = {
   cardSubtitle: 'FULL-TIME TRAINING INDONESIA',
   cardVerse: 'Ia yang memanggil kamu adalah setia, Ia juga akan menggenapinya.',
   cardVerseRef: '1 Tesalonika 5:24',
+  cardPledge: 'Saya mempersembahkan diri untuk mengikuti FTTI selama 2 tahun untuk diperlengkapi bagi pembangunan tubuh Kristus',
   cardFooter: 'Saksi-Saksi Kristus yang Setia'
 };
 
@@ -149,6 +152,7 @@ export function normInterestForm(raw) {
     cardSubtitle: s(modern(d.cardSubtitle, LEGACY_DEFAULTS.cardSubtitle), 60, D.cardSubtitle),
     cardVerse: s(d.cardVerse, 160, D.cardVerse),
     cardVerseRef: s(d.cardVerseRef, 40, D.cardVerseRef),
+    cardPledge: s(d.cardPledge, 200, D.cardPledge),
     cardFooter: s(d.cardFooter, 60, D.cardFooter)
   };
 }
@@ -289,7 +293,9 @@ export function validateInterest(input, formRaw, year = new Date().getFullYear()
     if (v) answers[q.id] = v;
   }
   if (d.consent !== true) throw new FormError('Persetujuan pengiriman data wajib dicentang.', 'consent', 'You must agree to send your data.');
-  return { efataId, name, gender, birthDate: birth.iso, local, hall, wa, education: opt.id, educationLabel: opt.label, school, major, semester, entryYear, trainingYear, intake, joinCO, answers };
+  // Tanda tangan (gambar) tetap di perangkat; server hanya mencatat bahwa pernyataan ditandatangani
+  const pledge = d.pledge === true;
+  return { pledge, efataId, name, gender, birthDate: birth.iso, local, hall, wa, education: opt.id, educationLabel: opt.label, school, major, semester, entryYear, trainingYear, intake, joinCO, answers };
 }
 
 // Label jawaban untuk rekap (pertanyaan yang sudah dihapus tetap tampil dengan id-nya)

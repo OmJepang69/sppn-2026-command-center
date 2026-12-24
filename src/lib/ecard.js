@@ -2,7 +2,6 @@
 // sepenuhnya di perangkat (foto tidak pernah dikirim ke server).
 // Tata letak & warna mengikuti Kartu Minat cetak FTTI (desain Canva panitia).
 import { L, tr } from './i18n.js';
-import { cardFieldsFor } from '../../shared/forms.js';
 
 export const EDUCATION_LABELS = {
   smp: 'SMP',
@@ -12,8 +11,11 @@ export const EDUCATION_LABELS = {
   lainnya: 'Lainnya'
 };
 
-const ORANGE = '#E8692E';
-const YELLOW = '#F7C74D'; // warna panel Kartu Minat cetak
+// Warna Kartu Minat cetak (Canva, versi navy)
+const NAVY = '#001639';
+const YELLOW = '#F7C74D';
+const PAPER = '#F4F4F4';
+const INK = '#2456C7'; // warna isian (seperti tinta pulpen)
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export const CARD_W = 1750;
@@ -137,182 +139,316 @@ function wrapLines(ctx, text, maxWidth, maxLines = 3) {
   return lines;
 }
 
-// Tata letak mengikuti Kartu Minat cetak FTTI (Canva): panel kuning kiri, isian di kanan.
-export async function renderEcard(canvas, { item, photo, form }) {
+// Font Poppins (OFL) untuk e-card — mirip font kartu Canva; jatuh balik ke font sistem bila gagal
+let fontsReady = null;
+export function loadEcardFonts() {
+  if (!fontsReady) {
+    fontsReady = (async () => {
+      if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts) return false;
+      await Promise.all(
+        [400, 600, 700, 800].map(async (w) => {
+          const f = new FontFace('PoppinsCard', `url(/ecard/poppins-${w}.woff2) format("woff2")`, { weight: String(w) });
+          await f.load();
+          document.fonts.add(f);
+        })
+      );
+      return true;
+    })().catch(() => false);
+  }
+  return fontsReady;
+}
+
+let mapImg = null;
+function loadMap() {
+  if (!mapImg) mapImg = loadImage('/ecard/peta-indonesia.png').catch(() => null);
+  return mapImg;
+}
+
+// Lebar huruf disamakan dengan kartu Canva: ukuran dipilih agar `ref` selebar `width` piksel
+function sizeFor(ctx, ref, width, weight, family) {
+  ctx.font = `${weight} 100px ${family}`;
+  return Math.round((100 * width) / Math.max(1, ctx.measureText(ref).width));
+}
+
+// Tata letak, warna & ukuran huruf mengikuti Kartu Minat cetak FTTI (Canva, versi navy).
+// Ukuran kanvas 1750×1000 = kartu 336×192 pt × ±5,2.
+export async function renderEcard(canvas, { item, photo, signature, form }) {
+  const fontOk = await loadEcardFonts();
+  const F = fontOk ? `"PoppinsCard", ${FONT}` : FONT;
   const lb = form?.labels || {};
   const lab = (k, fb) => tr(lb[k] || fb).toUpperCase();
   const title = tr(form?.cardTitle || 'KARTU MINAT').toUpperCase();
   const subtitle = tr(form?.cardSubtitle || 'FULL-TIME TRAINING INDONESIA').toUpperCase();
   const verse = tr(form?.cardVerse || '');
   const verseRef = tr(form?.cardVerseRef || '');
-  const footer = tr(form?.cardFooter || '');
+  const pledge = tr(form?.cardPledge || '').toUpperCase();
   const coTitle = tr(form?.co?.title || 'Consecrated Ones');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
-  const PW = 600; // lebar panel kuning
-  const BLACK = '#111111';
-  const INK = '#1E3487';
+  const PW = 600; // panel navy kiri
+  const RX = 616; // awal label kanan
+  const RMAX = CARD_W - 60;
+  const setSpacing = (px) => {
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`;
+  };
 
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-  ctx.fillStyle = YELLOW;
+  ctx.fillStyle = NAVY;
   ctx.fillRect(0, 0, PW, CARD_H);
-  // Garis tipis pemisah panel
-  ctx.fillStyle = 'rgba(0,0,0,0.06)';
-  ctx.fillRect(PW, 0, 4, CARD_H);
+
+  // Peta Indonesia di kaki panel
+  const map = await loadMap();
+  if (map) {
+    const mh = (PW * map.naturalHeight) / map.naturalWidth;
+    ctx.drawImage(map, 0, CARD_H - mh, PW, mh);
+  }
 
   // --- Panel kiri ---
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = BLACK;
-  fitText(ctx, title, PW - 80, 84, 44);
-  ctx.fillText(ellipsize(ctx, title, PW - 80), PW / 2, 128);
-  ctx.font = `600 30px ${FONT}`;
-  ctx.fillText(ellipsize(ctx, `CARD NUMBER : ${item.cardNo || ''}`, PW - 60), PW / 2, 182);
-
-  // Foto formal (3:4) atau inisial
-  const pw = 228;
-  const ph = 304;
-  const px = (PW - pw) / 2;
-  const py = 226;
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, px - 10, py - 10, pw + 20, ph + 20, 26);
-  ctx.fill();
-  ctx.save();
-  roundRect(ctx, px, py, pw, ph, 18);
-  ctx.clip();
-  let drawn = false;
+  ctx.font = `700 ${Math.min(84, sizeFor(ctx, title, 470, 700, F))}px ${F}`;
+  ctx.fillText(ellipsize(ctx, title, PW - 60), PW / 2, 124);
+  ctx.fillStyle = YELLOW;
+  ctx.fillRect(0, 134, PW, 5);
+
+  // CARD NUMBER : <nomor bergaris bawah>
+  const cnLabel = 'CARD NUMBER :  ';
+  const cnNo = String(item.cardNo || '');
+  ctx.font = `400 ${Math.min(36, sizeFor(ctx, cnLabel + cnNo, 470, 400, F))}px ${F}`;
+  const wl = ctx.measureText(cnLabel).width;
+  const wn = ctx.measureText(cnNo).width;
+  const cx0 = PW / 2 - (wl + wn) / 2;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(cnLabel, cx0, 191);
+  ctx.fillText(cnNo, cx0 + wl, 191);
+  ctx.fillRect(cx0 + wl, 197, wn, 2.5);
+  ctx.textAlign = 'center';
+
+  // Foto formal (opsional) — mengisi ruang kosong di tengah panel
   if (photo) {
     try {
-      ctx.drawImage(await loadImage(photo), px, py, pw, ph);
-      drawn = true;
+      const img = await loadImage(photo);
+      const pw = 228;
+      const ph = 304;
+      const px = (PW - pw) / 2;
+      const py = 236;
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, px - 8, py - 8, pw + 16, ph + 16, 20);
+      ctx.fill();
+      ctx.save();
+      roundRect(ctx, px, py, pw, ph, 14);
+      ctx.clip();
+      ctx.drawImage(img, px, py, pw, ph);
+      ctx.restore();
     } catch {
-      drawn = false;
-    }
-  }
-  if (!drawn) {
-    ctx.fillStyle = '#FBE3A0';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.fillStyle = BLACK;
-    ctx.font = `900 110px ${FONT}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(initials(item.name), PW / 2, py + ph / 2);
-    ctx.textBaseline = 'alphabetic';
-  }
-  ctx.restore();
-
-  // Ayat
-  if (verse) {
-    ctx.fillStyle = BLACK;
-    ctx.font = `600 29px ${FONT}`;
-    const lines = wrapLines(ctx, verse, PW - 90, 3);
-    let y = 620;
-    lines.forEach((ln) => {
-      ctx.fillText(ln, PW / 2, y);
-      y += 40;
-    });
-    if (verseRef) {
-      ctx.font = `800 29px ${FONT}`;
-      ctx.fillText(ellipsize(ctx, verseRef, PW - 90), PW / 2, y + 4);
+      /* foto rusak: lewati */
     }
   }
 
   // Lencana Consecrated Ones
   if (item.joinCO) {
-    ctx.font = `800 26px ${FONT}`;
-    const label = ellipsize(ctx, `★ ${coTitle}`, PW - 120);
-    const tw = ctx.measureText(label).width + 44;
-    ctx.fillStyle = BLACK;
-    roundRect(ctx, (PW - tw) / 2, 790, tw, 48, 24);
-    ctx.fill();
+    ctx.font = `700 24px ${F}`;
+    const label = ellipsize(ctx, `★ ${coTitle}`, PW - 140);
+    const tw = ctx.measureText(label).width + 40;
     ctx.fillStyle = YELLOW;
-    ctx.fillText(label, PW / 2, 823);
+    roundRect(ctx, (PW - tw) / 2, 560, tw, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = NAVY;
+    ctx.fillText(label, PW / 2, 589);
+  }
+
+  // Ayat (dipotong di koma seperti kartu) + rujukan kuning
+  if (verse) {
+    ctx.fillStyle = '#ffffff';
+    const ci = verse.indexOf(', ');
+    // ukuran dikalibrasi dari kartu Canva: baris pertama ±485 px
+    const first = ci > 0 ? verse.slice(0, ci + 1) : verse;
+    ctx.font = `700 ${Math.max(20, Math.min(28, sizeFor(ctx, first, 485, 700, F)))}px ${F}`;
+    let lines =
+      ci > 0 && ctx.measureText(verse.slice(0, ci + 1)).width <= 548 && ctx.measureText(verse.slice(ci + 2)).width <= 548
+        ? [verse.slice(0, ci + 1), verse.slice(ci + 2)]
+        : wrapLines(ctx, verse, 500, 3);
+    // rujukan ayat berada 265 px dari kaki kartu (seperti Canva)
+    let y = 735 - lines.length * 34;
+    lines.forEach((ln) => {
+      ctx.fillText(ln, PW / 2, y);
+      y += 34;
+    });
+    if (verseRef) {
+      ctx.fillStyle = YELLOW;
+      ctx.fillText(ellipsize(ctx, verseRef, 500), PW / 2, y);
+    }
   }
 
   // --- Panel kanan ---
-  const RX = PW + 70;
-  const RMAX = CARD_W - 60;
-  ctx.fillStyle = BLACK;
-  fitText(ctx, subtitle, RMAX - RX, 50, 30);
-  ctx.textAlign = 'center';
-  ctx.fillText(ellipsize(ctx, subtitle, RMAX - RX), (RX + RMAX) / 2, 104);
+  ctx.fillStyle = NAVY;
+  ctx.textAlign = 'right';
+  ctx.font = `700 ${Math.min(50, sizeFor(ctx, subtitle, 770, 700, F))}px ${F}`;
+  ctx.fillText(ellipsize(ctx, subtitle, RMAX - RX), 1678, 99);
   ctx.textAlign = 'left';
 
-  const show = cardFieldsFor(item.education);
-  const dash = '—';
+  const labelPx = sizeFor(ctx, 'NAMA LENGKAP :', 408, 700, F);
+  const valuePx = Math.round(labelPx * 0.82);
+  const dash = '';
   const rows = [
-    [lab('efataId', 'Efata ID'), item.efataId],
-    [lab('name', 'Nama Lengkap'), item.name],
-    [lab('gender', 'Jenis Kelamin'), genderLabel(item.gender)],
-    [lab('birthDate', 'Tanggal Lahir'), formatBirthDate(item.birthDate)],
-    [lab('local', 'Lokalitas'), item.local],
-    [lab('hall', 'Hall'), item.hall],
-    [lab('wa', 'Nomor HP'), maskPhone(item.wa)],
-    [lab('school', 'Universitas / Sekolah'), show.school ? item.school : dash],
-    [lab('major', 'Jurusan'), show.major ? item.major : dash],
-    [lab('semester', 'Semester / Kelas'), show.semester ? item.semester : dash],
-    [lab('entryYear', 'Tahun Masuk Kuliah'), show.entryYear && item.entryYear ? String(item.entryYear) : dash]
+    [lab('efataId', 'Efata ID'), item.efataId, 208],
+    [lab('name', 'Nama Lengkap'), item.name, 268],
+    [lab('gender', 'Jenis Kelamin'), genderLabel(item.gender), 328],
+    [lab('birthDate', 'Tanggal Lahir'), formatBirthDate(item.birthDate), 388],
+    [lab('local', 'Lokalitas'), item.local, 449],
+    [lab('hall', 'Hall'), item.hall, 510],
+    [lab('trainingYear', 'Perkiraan Masuk FTTI'), item.intake ? `${item.intake.toUpperCase()} ${item.trainingYear}` : String(item.trainingYear || ''), 580]
   ];
-  const y0 = 196;
-  const step = 63;
-  const labelFont = `800 33px ${FONT}`;
-  const valueFont = `600 33px ${FONT}`;
-  rows.forEach(([label, value], i) => {
-    const y = y0 + i * step;
-    ctx.font = labelFont;
-    ctx.fillStyle = BLACK;
+  const drawRow = (label, value, y, lpx, vpx) => {
+    ctx.font = `700 ${lpx}px ${F}`;
+    ctx.fillStyle = NAVY;
     const lt = `${label} :`;
     ctx.fillText(lt, RX, y);
     const vx = RX + ctx.measureText(lt).width + 18;
-    ctx.font = valueFont;
-    const v = String(value || '').trim();
-    ctx.fillStyle = v && v !== dash ? INK : '#9aa3b5';
-    ctx.fillText(ellipsize(ctx, v || dash, RMAX - vx), vx, y);
-  });
+    const v = String(value || '').trim() || dash;
+    if (!v) return;
+    ctx.font = `600 ${vpx}px ${F}`;
+    ctx.fillStyle = INK;
+    ctx.fillText(ellipsize(ctx, v, RMAX - vx), vx, y);
+  };
+  rows.forEach(([label, value, y]) => drawRow(label, value, y, labelPx, valuePx));
+  // Tanggal mempersembahkan diri — baris kecil
+  const pdLabel = lab('pledgeDate', 'Tanggal Mempersembahkan Diri');
+  const smallPx = Math.min(labelPx, sizeFor(ctx, 'TANGGAL MEMPERSEMBAHKAN DIRI :', 602, 700, F));
+  drawRow(pdLabel, formatBirthDate(isoDate(item.pledgeAt || item.at)), 631, smallPx, Math.round(smallPx * 0.95));
 
-  // Perkiraan masuk FTTI: JAN / JUN (yang dipilih dilingkari) + tahun
-  const yI = y0 + rows.length * step;
-  ctx.font = labelFont;
-  ctx.fillStyle = BLACK;
-  const lt = `${lab('trainingYear', 'Perkiraan Masuk FTTI')} :`;
-  ctx.fillText(lt, RX, yI);
-  let x = RX + ctx.measureText(lt).width + 40;
-  const opts = [
-    ['jan', 'JAN'],
-    ['jun', 'JUN']
-  ];
-  opts.forEach(([id, text], i) => {
-    ctx.font = labelFont;
-    ctx.fillStyle = BLACK;
-    const w = ctx.measureText(text).width;
-    ctx.fillText(text, x, yI);
-    if (item.intake === id) {
-      ctx.strokeStyle = ORANGE;
-      ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.ellipse(x + w / 2, yI - 12, w / 2 + 18, 30, 0, 0, Math.PI * 2);
-      ctx.stroke();
+  // Tanda tangan
+  ctx.textAlign = 'center';
+  ctx.fillStyle = NAVY;
+  ctx.font = `700 25px ${F}`;
+  ctx.fillText(lab('signature', 'Tanda Tangan'), 1527, 736);
+  if (signature) {
+    try {
+      const sig = await loadImage(signature);
+      const bw = 220;
+      const bh = 88;
+      const k = Math.min(bw / sig.naturalWidth, bh / sig.naturalHeight);
+      const w = sig.naturalWidth * k;
+      const h = sig.naturalHeight * k;
+      ctx.drawImage(sig, 1524 - w / 2, 842 - h, w, h);
+    } catch {
+      /* tanda tangan rusak: lewati */
     }
-    x += w;
-    if (i === 0) {
-      ctx.fillText('/', x + 30, yI);
-      x += ctx.measureText('/').width + 60;
-    }
-  });
-  ctx.font = valueFont;
-  ctx.fillStyle = INK;
-  ctx.fillText(String(item.trainingYear || ''), x + 40, yI);
+  }
+  ctx.font = `400 34px ${F}`;
+  ctx.fillText('(', 1408, 850);
+  ctx.fillText(')', 1640, 850);
+  ctx.fillRect(1420, 850, 208, 2.5);
 
-  if (footer) {
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8a93a6';
-    ctx.font = `italic 600 24px ${FONT}`;
-    ctx.fillText(ellipsize(ctx, `SPPN 2026 · ${footer}`, RMAX - RX), RMAX, CARD_H - 34);
+  // Pernyataan
+  if (pledge) {
+    ctx.font = `700 27px ${F}`;
+    setSpacing(1.2);
+    const lines = wrapLines(ctx, pledge, 1030, 2);
+    let y = lines.length > 1 ? 920 : 937;
+    lines.forEach((ln) => {
+      ctx.fillText(ln, 1175, y);
+      y += 34;
+    });
+    setSpacing(0);
   }
   ctx.textAlign = 'center';
   return canvas;
 }
+
+const isoDate = (ms) => {
+  const t = Number(ms);
+  if (!Number.isFinite(t) || t <= 0) return '';
+  // tanggal kalender Waktu Indonesia Barat
+  return new Date(t + 7 * 3600_000).toISOString().slice(0, 10);
+};
+
+// ---------------- Tanda tangan (tetap di perangkat) ----------------
+const SIGN_INK = [11, 31, 77];
+
+// Potong ke batas goresan + perkecil → PNG transparan ringan
+export function trimSignature(src, maxW = 640, maxH = 260) {
+  const ctx = src.getContext('2d');
+  const { width: W, height: H } = src;
+  const d = ctx.getImageData(0, 0, W, H).data;
+  let x0 = W;
+  let y0 = H;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (d[(y * W + x) * 4 + 3] > 24) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return '';
+  const pad = 6;
+  x0 = Math.max(0, x0 - pad);
+  y0 = Math.max(0, y0 - pad);
+  x1 = Math.min(W - 1, x1 + pad);
+  y1 = Math.min(H - 1, y1 + pad);
+  const w = x1 - x0 + 1;
+  const h = y1 - y0 + 1;
+  const k = Math.min(1, maxW / w, maxH / h);
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(w * k));
+  out.height = Math.max(1, Math.round(h * k));
+  out.getContext('2d').drawImage(src, x0, y0, w, h, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
+
+// Foto tanda tangan di kertas → latar terang dibuat transparan, goresan diberi warna tinta
+export async function prepareSignatureUpload(file) {
+  if (!file || !/^image\//.test(file.type)) throw new Error(L('Pilih file gambar (JPG/PNG).', 'Choose an image file (JPG/PNG).'));
+  if (file.size > 15 * 1024 * 1024) throw new Error(L('Ukuran gambar maksimal 15 MB.', 'Maximum image size is 15 MB.'));
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImage(url);
+    const k = Math.min(1, 1200 / img.naturalWidth, 800 / img.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const id = ctx.getImageData(0, 0, c.width, c.height);
+    const d = id.data;
+    // ambang dari kecerahan latar (rata-rata tepi gambar)
+    let sum = 0;
+    let n = 0;
+    for (let x = 0; x < c.width; x += 4) {
+      for (const y of [0, c.height - 1]) {
+        const j = (y * c.width + x) * 4;
+        sum += (d[j] + d[j + 1] + d[j + 2]) / 3;
+        n++;
+      }
+    }
+    const bg = n ? sum / n : 230;
+    for (let j = 0; j < d.length; j += 4) {
+      const lum = (d[j] + d[j + 1] + d[j + 2]) / 3;
+      const a = d[j + 3] < 10 ? 0 : Math.max(0, Math.min(1, (bg - 35 - lum) / 90));
+      d[j] = SIGN_INK[0];
+      d[j + 1] = SIGN_INK[1];
+      d[j + 2] = SIGN_INK[2];
+      d[j + 3] = Math.round(a * 255);
+    }
+    ctx.putImageData(id, 0, 0);
+    const out = trimSignature(c);
+    if (!out) throw new Error(L('Tanda tangan tidak terbaca. Pakai kertas putih dan tinta gelap.', 'Signature not readable. Use white paper and dark ink.'));
+    return out;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export const SIGN_STROKE = `rgb(${SIGN_INK.join(',')})`;
 
 export function canvasToBlob(canvas, type = 'image/png') {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(L('Gagal membuat gambar.', 'Failed to create the image.')))), type));

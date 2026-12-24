@@ -23,6 +23,8 @@ const LABEL_FIELDS = [
   ['semester', 'Semester/kelas', 'Semester/grade'],
   ['entryYear', 'Tahun masuk kuliah', 'University entry year'],
   ['trainingYear', 'Perkiraan masuk FTTI', 'Expected FTTI intake'],
+  ['pledgeDate', 'Tanggal mempersembahkan diri', 'Date of consecration'],
+  ['signature', 'Tanda tangan', 'Signature'],
   ['regYear', 'Tahun mendaftar', 'Application year']
 ];
 
@@ -246,8 +248,8 @@ export default function InterestFormEditor() {
           <Field label={L('Rujukan ayat', 'Verse reference')}>
             <TextInput value={draft.cardVerseRef} maxLength={40} onChange={(e) => set({ cardVerseRef: e.target.value })} />
           </Field>
-          <Field label={L('Kaki kartu', 'Card footer')}>
-            <TextInput value={draft.cardFooter} maxLength={60} onChange={(e) => set({ cardFooter: e.target.value })} />
+          <Field label={L('Pernyataan di atas tanda tangan', 'Statement above the signature')}>
+            <TextArea rows={2} value={draft.cardPledge} maxLength={200} onChange={(e) => set({ cardPledge: e.target.value })} />
           </Field>
         </Glass>
       </div>

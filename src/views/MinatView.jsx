@@ -3,15 +3,16 @@
 // Data teks dikirim ke node PRIVAT (hanya Koordinator yang dapat membaca rekap);
 // FOTO tidak pernah meninggalkan perangkat — dipakai hanya untuk menggambar e-card.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info } from 'lucide-react';
+import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info, PenLine, Upload, Eraser } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Glass, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Inset } from '../components/ui.jsx';
 import { validateInterest, cardFieldsFor } from '../../shared/forms.js';
-import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName, formatBirthDate, genderLabel } from '../lib/ecard.js';
+import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName, formatBirthDate, genderLabel, trimSignature, prepareSignatureUpload, SIGN_STROKE } from '../lib/ecard.js';
 import { cx, readLocal, writeLocal, removeLocal } from '../lib/utils.js';
 import { L, tr, getLang } from '../lib/i18n.js';
 
 const LS_PHOTO = 'sppn_v3_interest_photo';
+const LS_SIGN = 'sppn_v3_interest_sign';
 
 function Radio({ name, value, checked, onChange, children }) {
   return (
@@ -50,6 +51,12 @@ export default function MinatView() {
   const firstYear = month > 6 ? year + 1 : year;
   const [editing, setEditing] = useState(!saved?.item);
   const [photo, setPhoto] = useState(() => readLocal(LS_PHOTO, ''));
+  const [signature, setSignatureState] = useState(() => readLocal(LS_SIGN, ''));
+  const setSignature = (v) => {
+    setSignatureState(v);
+    if (!v) removeLocal(LS_SIGN);
+    else if (!writeLocal(LS_SIGN, v)) toast(L('Tanda tangan dipakai, tetapi memori perangkat penuh sehingga tidak tersimpan permanen.', 'Signature used, but device storage is full so it is not saved permanently.'));
+  };
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -122,6 +129,7 @@ export default function MinatView() {
       entryYear: show.entryYear ? form.entryYear : '',
       trainingYear: Number(form.trainingYear),
       intake: form.intake,
+      pledge: Boolean(signature),
       wa: cfg.waMode === 'hidden' ? '' : form.wa.trim(),
       joinCO,
       answers: form.answers,
@@ -179,7 +187,7 @@ export default function MinatView() {
       </div>
 
       {saved?.item && !editing ? (
-        <EcardPanel item={saved.item} form={cfg} photo={photo} canEdit={!closed} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
+        <EcardPanel item={saved.item} form={cfg} photo={photo} signature={signature} canEdit={!closed} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
           setPhoto('');
           removeLocal(LS_PHOTO);
         }} />
@@ -299,6 +307,13 @@ export default function MinatView() {
                 </Select>
               </div>
             </div>
+            <Inset className="space-y-3 p-4">
+              <p className="text-center text-[13px] font-extrabold uppercase leading-snug tracking-wide text-slate-800 dark:text-slate-100">{tr(cfg.cardPledge)}</p>
+              <SignaturePad label={L(`${tr(lb.signature)} (opsional)`, `${tr(lb.signature)} (optional)`)} value={signature} onChange={setSignature} onError={setErr} />
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {L('Tanda tangan hanya disimpan di perangkat ini untuk e-card. Panitia hanya menerima keterangan bahwa pernyataan sudah ditandatangani.', 'The signature is only stored on this device for the e-card. The committee only receives a note that the statement was signed.')}
+              </p>
+            </Inset>
             {coEligible && (
               <Inset className="space-y-2 border border-orange-400/30 p-4">
                 <div className="flex flex-wrap items-center gap-2">
@@ -363,16 +378,159 @@ export default function MinatView() {
   );
 }
 
+// Tanda tangan: gambar langsung (jari/mouse/pena) atau unggah foto tanda tangan di kertas
+function SignaturePad({ label, value, onChange, onError }) {
+  const [mode, setMode] = useState('draw');
+  const [busy, setBusy] = useState(false);
+  const canvasRef = useRef(null);
+  const fileRef = useRef(null);
+  const drawing = useRef(false);
+  const dirty = useRef(false);
+  const [live, setLive] = useState(false); // kanvas tetap tampil selama menggambar di sesi ini
+
+  const setup = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const w = c.clientWidth;
+    const h = c.clientHeight;
+    if (!w || !h) return;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = SIGN_STROKE;
+  };
+  useEffect(() => {
+    if (mode === 'draw' && !value && !live) setup();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, value]);
+
+  const pos = (e) => {
+    const r = canvasRef.current.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const down = (e) => {
+    e.preventDefault();
+    canvasRef.current.setPointerCapture?.(e.pointerId);
+    drawing.current = true;
+    const ctx = canvasRef.current.getContext('2d');
+    const [x, y] = pos(e);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + 0.1, y + 0.1);
+    ctx.stroke();
+    dirty.current = true;
+  };
+  const move = (e) => {
+    if (!drawing.current) return;
+    const ctx = canvasRef.current.getContext('2d');
+    const [x, y] = pos(e);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+  // Setiap goresan selesai langsung disimpan (tidak perlu tombol simpan)
+  const up = () => {
+    if (!drawing.current) return;
+    drawing.current = false;
+    const data = dirty.current ? trimSignature(canvasRef.current) : '';
+    if (data) {
+      setLive(true);
+      onError('');
+      onChange(data);
+    }
+  };
+  const clear = () => {
+    dirty.current = false;
+    setLive(false);
+    onChange('');
+    setTimeout(setup, 0);
+  };
+  const onFile = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      onChange(await prepareSignatureUpload(file));
+      onError('');
+    } catch (e) {
+      onError(e.message);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  return (
+    <div>
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{label}</span>
+        {!value && !live && (
+          <div className="flex gap-1.5" role="group" aria-label={label}>
+            <Btn type="button" size="sm" variant={mode === 'draw' ? 'soft' : 'ghost'} icon={PenLine} aria-pressed={mode === 'draw'} onClick={() => setMode('draw')}>
+              {L('Gambar', 'Draw')}
+            </Btn>
+            <Btn type="button" size="sm" variant={mode === 'upload' ? 'soft' : 'ghost'} icon={Upload} aria-pressed={mode === 'upload'} onClick={() => setMode('upload')}>
+              {L('Unggah', 'Upload')}
+            </Btn>
+          </div>
+        )}
+      </div>
+      {value && !live ? (
+        <div className="flex items-center gap-3">
+          <div className="flex h-28 flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-2">
+            <img src={value} alt={L('Tanda tangan Anda', 'Your signature')} className="max-h-full max-w-full object-contain" />
+          </div>
+          <Btn type="button" size="sm" variant="ghost" icon={Eraser} onClick={clear}>
+            {L('Ulangi', 'Redo')}
+          </Btn>
+        </div>
+      ) : mode === 'draw' ? (
+        <div className="space-y-2">
+          <canvas
+            ref={canvasRef}
+            aria-label={L('Area menggambar tanda tangan', 'Signature drawing area')}
+            className="block h-40 w-full cursor-crosshair touch-none rounded-2xl border-2 border-dashed border-slate-300 bg-white"
+            onPointerDown={down}
+            onPointerMove={move}
+            onPointerUp={up}
+            onPointerCancel={up}
+            onPointerLeave={up}
+          />
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-500 dark:text-slate-400">{value ? L('✓ Tersimpan otomatis', '✓ Saved automatically') : L('Tanda tangan di dalam kotak.', 'Sign inside the box.')}</span>
+            <Btn type="button" size="sm" variant="ghost" icon={Eraser} onClick={clear}>
+              {L('Hapus', 'Clear')}
+            </Btn>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <Btn type="button" size="sm" variant="soft" icon={busy ? Loader2 : Upload} disabled={busy} onClick={() => fileRef.current?.click()}>
+            {L('Pilih foto tanda tangan', 'Choose a signature photo')}
+          </Btn>
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            {L('Tanda tangan di kertas putih dengan tinta gelap, foto dari dekat. Latar otomatis dihapus.', 'Sign on white paper with dark ink and photograph it up close. The background is removed automatically.')}
+          </p>
+          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Kepala bergaya Kartu Minat cetak: panel kuning (judul + ayat) dan judul pelatihan
 function CardStrip({ form }) {
   return (
     <div className="flex overflow-hidden rounded-2xl border border-black/5 shadow-sm" aria-hidden="true">
-      <div className="flex w-[38%] shrink-0 flex-col justify-center gap-1 bg-[#F7C74D] px-3 py-3 text-center text-slate-950">
-        <div className="text-lg font-black leading-tight tracking-tight sm:text-xl">{tr(form.cardTitle).toUpperCase()}</div>
+      <div className="flex w-[38%] shrink-0 flex-col justify-center gap-1.5 bg-[#001639] px-3 py-3 text-center text-white">
+        <div className="border-b-[3px] border-[#F7C74D] pb-1 text-lg font-extrabold leading-tight tracking-tight sm:text-xl">{tr(form.cardTitle).toUpperCase()}</div>
         <div className="text-[11px] font-semibold leading-snug">{tr(form.cardVerse)}</div>
-        <div className="text-[11px] font-extrabold">{tr(form.cardVerseRef)}</div>
+        <div className="text-[11px] font-bold text-[#F7C74D]">{tr(form.cardVerseRef)}</div>
       </div>
-      <div className="flex flex-1 items-center justify-center bg-white px-3 py-3 text-center text-sm font-black uppercase tracking-wide text-slate-950 sm:text-base">{tr(form.cardSubtitle)}</div>
+      <div className="flex flex-1 items-center justify-center bg-[#F4F4F4] px-3 py-3 text-center text-sm font-extrabold uppercase tracking-wide text-[#001639] sm:text-base">{tr(form.cardSubtitle)}</div>
     </div>
   );
 }
@@ -414,27 +572,27 @@ function Question({ q, value, onChange }) {
   );
 }
 
-function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemovePhoto, photoBusy }) {
+function EcardPanel({ item, form, photo, signature, canEdit, onEdit, onPickPhoto, onRemovePhoto, photoBusy }) {
   const { toast } = useApp();
   const canvasRef = useRef(null);
   const [preview, setPreview] = useState('');
   const [rendering, setRendering] = useState(true);
   // Gambar ulang e-card saat bahasa / terjemahan teks kartu berubah
-  const langKey = [getLang(), tr(form.cardTitle), tr(form.cardSubtitle), tr(form.cardVerse), tr(form.cardVerseRef), tr(form.cardFooter), tr(form.co.title), ...Object.values(form.labels).map(tr)].join('|');
+  const langKey = [getLang(), tr(form.cardTitle), tr(form.cardSubtitle), tr(form.cardVerse), tr(form.cardVerseRef), tr(form.cardPledge), tr(form.co.title), ...Object.values(form.labels).map(tr)].join('|');
 
   useEffect(() => {
     let cancelled = false;
     const c = canvasRef.current || document.createElement('canvas');
     canvasRef.current = c;
     setRendering(true);
-    renderEcard(c, { item, photo, form })
+    renderEcard(c, { item, photo, signature, form })
       .then(() => !cancelled && setPreview(c.toDataURL('image/jpeg', 0.9)))
       .catch(() => !cancelled && toast(L('Gagal menggambar e-card.', 'Failed to draw the e-card.')))
       .finally(() => !cancelled && setRendering(false));
     return () => {
       cancelled = true;
     };
-  }, [item, photo, form, toast, langKey]);
+  }, [item, photo, signature, form, toast, langKey]);
 
   const download = async () => {
     try {
@@ -486,7 +644,7 @@ function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemoveP
               [tr(form.labels.local), item.local],
               [tr(form.labels.education), tr(item.educationLabel || EDUCATION_LABELS[item.education] || '—')],
               [tr(form.labels.trainingYear), item.intake ? `${item.intake.toUpperCase()} ${item.trainingYear}` : item.trainingYear],
-              [tr(form.labels.regYear), item.regYear],
+              [tr(form.labels.signature), signature ? L('Sudah', 'Signed') : L('Belum', 'Not yet')],
               [tr(form.co.title), item.joinCO ? L('Ya', 'Yes') : '—']
             ].map(([k, v]) => (
               <div key={k} className="min-w-0">
