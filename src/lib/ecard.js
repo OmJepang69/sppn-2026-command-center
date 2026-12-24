@@ -187,7 +187,7 @@ export async function renderEcard(canvas, { item, photo, signature, form }) {
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
   const PW = 600; // panel navy kiri
-  const RX = 616; // awal label kanan
+  const RX = 660; // awal isi panel kanan (jarak 60 px dari panel navy)
   const RMAX = CARD_W - 60;
   const setSpacing = (px) => {
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`;
@@ -228,37 +228,41 @@ export async function renderEcard(canvas, { item, photo, signature, form }) {
   ctx.fillRect(cx0 + wl, 197, wn, 2.5);
   ctx.textAlign = 'center';
 
-  // Foto formal (opsional) — mengisi ruang kosong di tengah panel
-  if (photo) {
-    try {
-      const img = await loadImage(photo);
-      const pw = 228;
-      const ph = 304;
-      const px = (PW - pw) / 2;
-      const py = 236;
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, px - 8, py - 8, pw + 16, ph + 16, 20);
-      ctx.fill();
-      ctx.save();
-      roundRect(ctx, px, py, pw, ph, 14);
-      ctx.clip();
-      ctx.drawImage(img, px, py, pw, ph);
-      ctx.restore();
-    } catch {
-      /* foto rusak: lewati */
-    }
+  // Foto formal + lencana CO: satu kelompok, dipusatkan di ruang antara nomor kartu dan ayat
+  const PH_W = 228;
+  const PH_H = 304;
+  const FRAME = 8;
+  const BADGE_H = 42;
+  const GAP = 22;
+  const spaceTop = 210; // di bawah garis nomor kartu
+  const spaceBot = 735 - 34 * 3 - 10; // di atas baris pertama ayat
+  let img = null;
+  if (photo) img = await loadImage(photo).catch(() => null);
+  const groupH = (img ? PH_H + FRAME * 2 : 0) + (img && item.joinCO ? GAP : 0) + (item.joinCO ? BADGE_H : 0);
+  let gy = Math.round(spaceTop + (spaceBot - spaceTop - groupH) / 2);
+  if (img) {
+    const px = (PW - PH_W) / 2;
+    const py = gy + FRAME;
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, px - FRAME, py - FRAME, PH_W + FRAME * 2, PH_H + FRAME * 2, 20);
+    ctx.fill();
+    ctx.save();
+    roundRect(ctx, px, py, PH_W, PH_H, 14);
+    ctx.clip();
+    ctx.drawImage(img, px, py, PH_W, PH_H);
+    ctx.restore();
+    gy += PH_H + FRAME * 2 + GAP;
   }
-
-  // Lencana Consecrated Ones
   if (item.joinCO) {
     ctx.font = `700 24px ${F}`;
     const label = ellipsize(ctx, `★ ${coTitle}`, PW - 140);
     const tw = ctx.measureText(label).width + 40;
     ctx.fillStyle = YELLOW;
-    roundRect(ctx, (PW - tw) / 2, 560, tw, 42, 21);
+    roundRect(ctx, (PW - tw) / 2, gy, tw, BADGE_H, BADGE_H / 2);
     ctx.fill();
     ctx.fillStyle = NAVY;
-    ctx.fillText(label, PW / 2, 589);
+    ctx.textAlign = 'center';
+    ctx.fillText(label, PW / 2, gy + 29);
   }
 
   // Ayat (dipotong di koma seperti kartu) + rujukan kuning
@@ -284,75 +288,79 @@ export async function renderEcard(canvas, { item, photo, signature, form }) {
     }
   }
 
-  // --- Panel kanan ---
+  // --- Panel kanan: satu ukuran label & satu ukuran isian, jarak baris sama ---
   ctx.fillStyle = NAVY;
   ctx.textAlign = 'right';
-  ctx.font = `700 ${Math.min(50, sizeFor(ctx, subtitle, 770, 700, F))}px ${F}`;
-  ctx.fillText(ellipsize(ctx, subtitle, RMAX - RX), 1678, 99);
+  ctx.font = `700 ${Math.min(48, sizeFor(ctx, subtitle, RMAX - RX - 40, 700, F))}px ${F}`;
+  ctx.fillText(ellipsize(ctx, subtitle, RMAX - RX), RMAX, 104);
   ctx.textAlign = 'left';
 
-  const labelPx = sizeFor(ctx, 'NAMA LENGKAP :', 408, 700, F);
-  const valuePx = Math.round(labelPx * 0.82);
-  const dash = '';
   const rows = [
-    [lab('efataId', 'Efata ID'), item.efataId, 208],
-    [lab('name', 'Nama Lengkap'), item.name, 268],
-    [lab('gender', 'Jenis Kelamin'), genderLabel(item.gender), 328],
-    [lab('birthDate', 'Tanggal Lahir'), formatBirthDate(item.birthDate), 388],
-    [lab('local', 'Lokalitas'), item.local, 449],
-    [lab('hall', 'Hall'), item.hall, 510],
-    [lab('trainingYear', 'Perkiraan Masuk FTTI'), item.intake ? `${item.intake.toUpperCase()} ${item.trainingYear}` : String(item.trainingYear || ''), 580]
+    [lab('efataId', 'Efata ID'), item.efataId],
+    [lab('name', 'Nama Lengkap'), item.name],
+    [lab('gender', 'Jenis Kelamin'), genderLabel(item.gender)],
+    [lab('birthDate', 'Tanggal Lahir'), formatBirthDate(item.birthDate)],
+    [lab('local', 'Lokalitas'), item.local],
+    [lab('hall', 'Hall'), item.hall],
+    [lab('trainingYear', 'Perkiraan Masuk FTTI'), item.intake ? `${item.intake.toUpperCase()} ${item.trainingYear}` : String(item.trainingYear || '')],
+    [lab('pledgeDate', 'Tanggal Mempersembahkan Diri'), formatBirthDate(isoDate(item.pledgeAt || item.at))]
   ];
-  const drawRow = (label, value, y, lpx, vpx) => {
-    ctx.font = `700 ${lpx}px ${F}`;
+  // ukuran dipilih agar label terpanjang + isian contoh muat dalam satu baris
+  const longest = rows.reduce((m, [l]) => (l.length > m.length ? l : m), '');
+  let fs = 36;
+  for (; fs > 22; fs--) {
+    ctx.font = `700 ${fs}px ${F}`;
+    const lw = ctx.measureText(`${longest} :`).width;
+    ctx.font = `600 ${fs}px ${F}`;
+    if (lw + 16 + ctx.measureText('30 September 2026').width <= RMAX - RX) break;
+  }
+  const ROW_Y0 = 196;
+  const ROW_STEP = 62;
+  rows.forEach(([label, value], i) => {
+    const y = ROW_Y0 + i * ROW_STEP;
+    ctx.font = `700 ${fs}px ${F}`;
     ctx.fillStyle = NAVY;
     const lt = `${label} :`;
     ctx.fillText(lt, RX, y);
-    const vx = RX + ctx.measureText(lt).width + 18;
-    const v = String(value || '').trim() || dash;
+    const v = String(value || '').trim();
     if (!v) return;
-    ctx.font = `600 ${vpx}px ${F}`;
+    const vx = RX + ctx.measureText(lt).width + 16;
+    ctx.font = `600 ${fs}px ${F}`;
     ctx.fillStyle = INK;
     ctx.fillText(ellipsize(ctx, v, RMAX - vx), vx, y);
-  };
-  rows.forEach(([label, value, y]) => drawRow(label, value, y, labelPx, valuePx));
-  // Tanggal mempersembahkan diri — baris kecil
-  const pdLabel = lab('pledgeDate', 'Tanggal Mempersembahkan Diri');
-  const smallPx = Math.min(labelPx, sizeFor(ctx, 'TANGGAL MEMPERSEMBAHKAN DIRI :', 602, 700, F));
-  drawRow(pdLabel, formatBirthDate(isoDate(item.pledgeAt || item.at)), 631, smallPx, Math.round(smallPx * 0.95));
+  });
 
-  // Tanda tangan
+  // Tanda tangan — rata kanan dengan tepi isi
+  const SX = RMAX - 130; // pusat kotak tanda tangan
   ctx.textAlign = 'center';
   ctx.fillStyle = NAVY;
-  ctx.font = `700 25px ${F}`;
-  ctx.fillText(lab('signature', 'Tanda Tangan'), 1527, 736);
+  ctx.font = `700 ${Math.round(fs * 0.72)}px ${F}`;
+  ctx.fillText(lab('signature', 'Tanda Tangan'), SX, 724);
   if (signature) {
     try {
       const sig = await loadImage(signature);
-      const bw = 220;
-      const bh = 88;
-      const k = Math.min(bw / sig.naturalWidth, bh / sig.naturalHeight);
+      const k = Math.min(220 / sig.naturalWidth, 90 / sig.naturalHeight);
       const w = sig.naturalWidth * k;
       const h = sig.naturalHeight * k;
-      ctx.drawImage(sig, 1524 - w / 2, 842 - h, w, h);
+      ctx.drawImage(sig, SX - w / 2, 838 - h, w, h);
     } catch {
       /* tanda tangan rusak: lewati */
     }
   }
   ctx.font = `400 34px ${F}`;
-  ctx.fillText('(', 1408, 850);
-  ctx.fillText(')', 1640, 850);
-  ctx.fillRect(1420, 850, 208, 2.5);
+  ctx.fillText('(', SX - 118, 846);
+  ctx.fillText(')', SX + 118, 846);
+  ctx.fillRect(SX - 104, 846, 208, 2.5);
 
-  // Pernyataan
+  // Pernyataan — di tengah panel kanan
   if (pledge) {
-    ctx.font = `700 27px ${F}`;
+    ctx.font = `700 ${Math.round(fs * 0.72)}px ${F}`;
     setSpacing(1.2);
-    const lines = wrapLines(ctx, pledge, 1030, 2);
-    let y = lines.length > 1 ? 920 : 937;
+    const lines = wrapLines(ctx, pledge, RMAX - RX, 2);
+    let y = lines.length > 1 ? 916 : 934;
     lines.forEach((ln) => {
-      ctx.fillText(ln, 1175, y);
-      y += 34;
+      ctx.fillText(ln, (RX + RMAX) / 2, y);
+      y += Math.round(fs * 0.72 * 1.3);
     });
     setSpacing(0);
   }
