@@ -27,6 +27,22 @@ const QR_TARGETS = {
       note: 'Participants sign in through the participant-only panel, then go straight to the FTTI Interest form.'
     }
   },
+  daftar: {
+    external: true,
+    label: 'Pendaftaran FTTI',
+    title: 'PENDAFTARAN FTTI',
+    subtitle: 'Full-Time Training Indonesia',
+    caption: 'Langkah 2 — formulir pendaftaran resmi FTTI',
+    file: 'poster-qr-pendaftaran-ftti.png',
+    note: 'Langkah 2 setelah Kartu Minat. Tautannya diatur di tab Atur Formulir → Langkah 2: Pendaftaran FTTI.',
+    en: {
+      label: 'FTTI Registration',
+      title: 'FTTI REGISTRATION',
+      subtitle: 'Full-Time Training Indonesia',
+      caption: 'Step 2 — official FTTI registration form',
+      note: 'Step 2 after the Interest Card. The link is set in the Edit form tab → Step 2: FTTI Registration.'
+    }
+  },
   peserta: {
     hash: '#/peserta',
     label: 'Halaman Peserta',
@@ -134,8 +150,9 @@ function InterestRecap() {
   const { store, toast, shared } = useApp();
   const form = shared.interestForm;
   const [target, setTarget] = useState('ftti');
-  const qrInfo = QR_TARGETS[target];
-  const url = `${window.location.origin}/${qrInfo.hash}`;
+  const targets = useMemo(() => Object.fromEntries(Object.entries(QR_TARGETS).filter(([, t]) => !t.external || form.register?.enabled)), [form.register?.enabled]);
+  const qrInfo = targets[target] || QR_TARGETS.ftti;
+  const url = qrInfo.external ? form.register.url : `${window.location.origin}/${qrInfo.hash}`;
   const svg = useMemo(() => qrSvg(url), [url]);
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -254,8 +271,8 @@ function InterestRecap() {
         />
         <Segmented
           className="mt-3 w-full"
-          options={Object.entries(QR_TARGETS).map(([id, t]) => ({ id, label: L(t.label, t.en.label) }))}
-          value={target}
+          options={Object.entries(targets).map(([id, t]) => ({ id, label: L(t.label, t.en.label) }))}
+          value={targets[target] ? target : 'ftti'}
           onChange={setTarget}
         />
         <div className="mx-auto mt-4 w-full max-w-[260px] rounded-3xl bg-white p-3 shadow-lg" aria-label={L(`Kode QR menuju ${qrInfo.label}`, `QR code to ${qrInfo.en.label}`)} dangerouslySetInnerHTML={{ __html: svg }} />

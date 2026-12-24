@@ -63,6 +63,14 @@ export const DEFAULT_INTEREST_FORM = {
     eligible: ['sma']
   },
   questions: [],
+  // Langkah 2 setelah Kartu Minat: formulir pendaftaran resmi FTTI (tautan luar)
+  register: {
+    enabled: true,
+    title: 'Pendaftaran FTTI',
+    text: 'Sudah siap mengikuti pelatihan FTTI? Setelah mengisi Kartu Minat, daftarkan diri lewat formulir pendaftaran resmi.',
+    button: 'Buka Formulir Pendaftaran',
+    url: 'https://bit.ly/registrationftt-1'
+  },
   consentText:
     'Saya setuju data di atas, termasuk foto & tanda tangan, dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.',
   cardTitle: 'KARTU MINAT',
@@ -101,6 +109,10 @@ export function cardFieldsFor(education) {
 }
 export const INTAKES = ['jan', 'jun'];
 
+export function isRegisterUrl(u) {
+  return typeof u === 'string' && u.length <= 300 && /^https:\/\/[^\s"'<>\\]+\.[^\s"'<>\\]+$/i.test(u);
+}
+
 export function normInterestForm(raw) {
   const d = raw && typeof raw === 'object' ? raw : {};
   const D = DEFAULT_INTEREST_FORM;
@@ -131,6 +143,8 @@ export function normInterestForm(raw) {
     .filter((q) => q.label && !qSeen.has(q.id) && qSeen.add(q.id) && (q.type !== 'select' || q.options.length))
     .slice(0, 12);
   const span = Number.parseInt(d.yearSpan, 10);
+  const rg = d.register && typeof d.register === 'object' ? d.register : null;
+  const rgUrl = rg ? s(rg.url, 300) : DEFAULT_INTEREST_FORM.register.url;
   return {
     enabled: d.enabled !== false,
     title: s(d.title, 80, D.title),
@@ -149,6 +163,14 @@ export function normInterestForm(raw) {
       eligible: (d.co === undefined ? D.co.eligible : arr(co.eligible)).map((x) => String(x)).filter((x) => optIds.has(x))
     },
     questions,
+    register: {
+      // hanya https agar tombol tidak bisa dipakai untuk javascript:/data:
+      url: isRegisterUrl(rgUrl) ? rgUrl : '',
+      enabled: (rg ? rg.enabled !== false : true) && isRegisterUrl(rgUrl),
+      title: s(rg?.title, 60, DEFAULT_INTEREST_FORM.register.title),
+      text: s(rg?.text, 240, DEFAULT_INTEREST_FORM.register.text),
+      button: s(rg?.button, 40, DEFAULT_INTEREST_FORM.register.button)
+    },
     consentText: s(modern(d.consentText, LEGACY_DEFAULTS.consentText), 400, D.consentText),
     cardTitle: s(modern(d.cardTitle, LEGACY_DEFAULTS.cardTitle), 40, D.cardTitle),
     cardSubtitle: s(modern(d.cardSubtitle, LEGACY_DEFAULTS.cardSubtitle), 60, D.cardSubtitle),

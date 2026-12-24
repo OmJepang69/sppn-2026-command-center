@@ -4,7 +4,7 @@
 // salinan foto & tanda tangan juga disimpan di perangkat untuk menggambar e-card.
 // Bila sambungan Google Drive panitia aktif, e-card (PNG) ikut dikirim ke Drive.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info, PenLine, Upload, Eraser } from 'lucide-react';
+import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info, PenLine, Upload, Eraser, ExternalLink, ClipboardCheck } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Glass, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Inset } from '../components/ui.jsx';
 import { validateInterest, cardFieldsFor } from '../../shared/forms.js';
@@ -227,13 +227,20 @@ export default function MinatView() {
         </div>
       </div>
 
+      <StepsBar cfg={cfg} done={Boolean(saved?.item)} />
+
       {saved?.item && !editing ? (
+        <>
+
         <EcardPanel item={saved.item} form={cfg} photo={photo} signature={signature} canEdit={!closed} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
           setPhoto('');
           removeLocal(LS_PHOTO);
           syncMedia({ photo: null }, '', signature);
         }} />
+        <RegisterCard cfg={cfg} />
+        </>
       ) : closed ? (
+        <>
         <Glass className="flex items-start gap-3 p-6">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
           <div>
@@ -246,6 +253,8 @@ export default function MinatView() {
             </p>
           </div>
         </Glass>
+        <RegisterCard cfg={cfg} />
+        </>
       ) : (
         <form onSubmit={submit} className="grid gap-5 lg:grid-cols-12">
           <Glass className="space-y-4 p-5 sm:p-6 lg:col-span-7">
@@ -730,5 +739,82 @@ function EcardPanel({ item, form, photo, signature, canEdit, onEdit, onPickPhoto
         </Inset>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Alur dua langkah: (1) Kartu Minat di web ini → (2) Pendaftaran FTTI (tautan resmi)
+// ---------------------------------------------------------------------------
+function StepsBar({ cfg, done }) {
+  const reg = cfg.register;
+  if (!reg?.enabled) return null;
+  const steps = [
+    { n: 1, title: L('Kartu Minat', 'Interest Card'), sub: L('Semua yang ingin mempersembahkan diri — di halaman ini', 'Everyone who wants to consecrate themselves — on this page'), state: done ? 'done' : 'now' },
+    { n: 2, title: tr(reg.title), sub: L('Bila sudah siap mengikuti pelatihan — formulir resmi', 'When you are ready to attend the training — official form'), state: done ? 'now' : 'next' }
+  ];
+  return (
+    <ol className="grid gap-2 sm:grid-cols-2" aria-label={L('Alur Kartu Minat & Pendaftaran FTTI', 'Interest Card & FTTI Registration flow')}>
+      {steps.map((st) => (
+        <li
+          key={st.n}
+          aria-current={st.state === 'now' ? 'step' : undefined}
+          className={cx(
+            'flex items-center gap-3 rounded-2xl border px-4 py-3',
+            st.state === 'now' ? 'border-amber-400/70 bg-amber-50 dark:bg-amber-400/10' : 'border-slate-200 bg-white/60 dark:border-white/10 dark:bg-white/5'
+          )}
+        >
+          <span
+            className={cx(
+              'flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[15px] font-black',
+              st.state === 'done' ? 'bg-emerald-500 text-white' : st.state === 'now' ? 'bg-amber-400 text-[#001639]' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+            )}
+          >
+            {st.state === 'done' ? '✓' : st.n}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[15px] font-extrabold leading-tight text-slate-900 dark:text-white">
+              {L(`Langkah ${st.n}`, `Step ${st.n}`)} · {st.title}
+            </span>
+            <span className="block text-[13px] leading-snug text-slate-500 dark:text-slate-400">{st.sub}</span>
+          </span>
+          {st.n === 2 && (
+            <a
+              href={reg.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1.5 text-[13px] font-bold text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+            >
+              {L('Buka', 'Open')} <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function RegisterCard({ cfg }) {
+  const reg = cfg.register;
+  if (!reg?.enabled) return null;
+  return (
+    <Glass className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 to-indigo-600 text-white shadow-lg shadow-indigo-500/30">
+        <ClipboardCheck className="h-6 w-6" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">{L('Langkah berikutnya', 'Next step')}</div>
+        <div className="text-lg font-extrabold">{tr(reg.title)}</div>
+        <p className="text-[15px] text-slate-600 dark:text-slate-300">{tr(reg.text)}</p>
+        <p className="mt-1 break-all font-mono text-[13px] text-slate-500 dark:text-slate-400">{reg.url.replace(/^https:\/\//, '')}</p>
+      </div>
+      <a
+        href={reg.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-500 to-indigo-600 px-5 py-3 text-[15px] font-extrabold text-white shadow-lg shadow-indigo-500/25 transition hover:brightness-110"
+      >
+        {tr(reg.button)} <ExternalLink className="h-4 w-4" />
+      </a>
+    </Glass>
   );
 }

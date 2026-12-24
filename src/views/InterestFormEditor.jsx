@@ -2,7 +2,8 @@
 // tanpa deploy ulang. Disimpan ke bagian bersama `interestForm`; server memvalidasi isian
 // peserta memakai konfigurasi yang sama (shared/forms.js).
 import React, { useEffect, useState } from 'react';
-import { Save, RotateCcw, ListPlus, Type, GraduationCap, MessageSquareText, IdCard, ToggleLeft } from 'lucide-react';
+import { Save, RotateCcw, ListPlus, Type, GraduationCap, MessageSquareText, IdCard, ToggleLeft, ClipboardCheck } from 'lucide-react';
+import { isRegisterUrl } from '../../shared/forms.js';
 import { useApp } from '../context.js';
 import { Glass, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Inset, ListEditor, Segmented, Modal } from '../components/ui.jsx';
 import { DEFAULT_INTEREST_FORM, QUESTION_TYPES, normInterestForm } from '../../shared/forms.js';
@@ -227,6 +228,43 @@ export default function InterestFormEditor() {
               </div>
             )}
           />
+        </Glass>
+
+        <Glass className="space-y-3 p-5 sm:p-6">
+          <CardHeader
+            icon={ClipboardCheck}
+            gradient="from-sky-400 to-indigo-600"
+            title={L('Langkah 2: Pendaftaran FTTI', 'Step 2: FTTI Registration')}
+            subtitle={L('Tautan formulir pendaftaran resmi yang tampil setelah Kartu Minat.', 'Official registration form link shown after the Interest Card.')}
+          />
+          <Segmented
+            options={[
+              { id: 'on', label: L('Tampilkan', 'Show') },
+              { id: 'off', label: L('Sembunyikan', 'Hide') }
+            ]}
+            value={draft.register?.enabled ? 'on' : 'off'}
+            onChange={(v) => set({ register: { ...draft.register, enabled: v === 'on' } })}
+          />
+          <Field label={L('Tautan formulir pendaftaran (https://)', 'Registration form link (https://)')}>
+            <TextInput
+              value={draft.register?.url || ''}
+              maxLength={300}
+              placeholder="https://bit.ly/…"
+              onChange={(e) => set({ register: { ...draft.register, url: e.target.value.trim() } })}
+            />
+          </Field>
+          {draft.register?.url && !isRegisterUrl(draft.register.url) && (
+            <p className="text-sm font-semibold text-rose-600 dark:text-rose-300">{L('Tautan harus diawali https:// — tautan ini tidak akan ditampilkan.', 'The link must start with https:// — this link will not be shown.')}</p>
+          )}
+          <Field label={L('Judul', 'Title')}>
+            <TextInput value={draft.register?.title || ''} maxLength={60} onChange={(e) => set({ register: { ...draft.register, title: e.target.value } })} />
+          </Field>
+          <Field label={L('Keterangan', 'Description')}>
+            <TextArea rows={2} value={draft.register?.text || ''} maxLength={240} onChange={(e) => set({ register: { ...draft.register, text: e.target.value } })} />
+          </Field>
+          <Field label={L('Teks tombol', 'Button text')}>
+            <TextInput value={draft.register?.button || ''} maxLength={40} onChange={(e) => set({ register: { ...draft.register, button: e.target.value } })} />
+          </Field>
         </Glass>
 
         <Glass className="space-y-3 p-5 sm:p-6">

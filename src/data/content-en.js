@@ -2,6 +2,9 @@
 // Dimuat hanya saat bahasa English dipilih. Koordinator dapat menimpa per teks di Admin Studio → Bahasa / English.
 // Lirik kidung sengaja tidak diterjemahkan di sini.
 export default {
+ "Pendaftaran FTTI": "FTTI Registration",
+ "Sudah siap mengikuti pelatihan FTTI? Setelah mengisi Kartu Minat, daftarkan diri lewat formulir pendaftaran resmi.": "Ready to attend the FTTI training? After filling in the Interest Card, register through the official registration form.",
+ "Buka Formulir Pendaftaran": "Open Registration Form",
  "Saya setuju data di atas, termasuk foto & tanda tangan, dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.": "I agree that the data above, including my photo & signature, may be sent to the FTTI SPPN 2026 committee/coordinators for record-keeping & shepherding purposes.",
  "Tanggal Mempersembahkan Diri": "Date of Consecration",
  "Tanda Tangan": "Signature",
