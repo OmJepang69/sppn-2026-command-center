@@ -26,14 +26,22 @@ export const DEFAULT_INTEREST_FORM = {
   enabled: true,
   title: 'Minat Pelatihan Sepenuh Waktu',
   intro: 'Isi data minat persembahan diri & unduh e-card Kartu Minat Anda.',
+  // Urutan & istilah mengikuti Kartu Minat cetak FTTI (desain Canva panitia)
   labels: {
+    efataId: 'Efata ID',
     name: 'Nama Lengkap',
-    gender: 'Saudara / Saudari',
-    local: 'Asal Lokal (Gereja di ...)',
+    gender: 'Jenis Kelamin',
+    birthDate: 'Tanggal Lahir',
+    local: 'Lokalitas',
+    hall: 'Hall',
+    wa: 'Nomor HP',
     education: 'Jenjang Saat Ini',
-    regYear: 'Tahun Mendaftar',
-    trainingYear: 'Rencana Tahun Masuk Pelatihan',
-    wa: 'Nomor WhatsApp'
+    school: 'Universitas / Sekolah',
+    major: 'Jurusan',
+    semester: 'Semester / Kelas',
+    entryYear: 'Tahun Masuk Kuliah',
+    trainingYear: 'Perkiraan Masuk FTTI',
+    regYear: 'Tahun Mendaftar'
   },
   localPlaceholder: 'cth: Jakarta, Bekasi, Tangerang',
   educationOptions: [
@@ -55,17 +63,45 @@ export const DEFAULT_INTEREST_FORM = {
   questions: [],
   consentText:
     'Saya setuju data di atas (tanpa foto) dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.',
-  cardTitle: 'KARTU MINAT PERSEMBAHAN',
-  cardSubtitle: 'Pelatihan Sepenuh Waktu Indonesia',
+  cardTitle: 'KARTU MINAT',
+  cardSubtitle: 'FULL-TIME TRAINING INDONESIA',
+  cardVerse: 'Ia yang memanggil kamu adalah setia, Ia juga akan menggenapinya.',
+  cardVerseRef: '1 Tesalonika 5:24',
   cardFooter: 'Saksi-Saksi Kristus yang Setia'
 };
+
+// Teks bawaan lama yang tersimpan apa adanya di konfigurasi → diganti teks bawaan baru (kartu Canva).
+// Teks yang sudah diubah sendiri oleh Koordinator tidak disentuh.
+const LEGACY_DEFAULTS = {
+  labels: {
+    gender: ['Saudara / Saudari'],
+    local: ['Asal Lokal (Gereja di ...)'],
+    trainingYear: ['Rencana Tahun Masuk Pelatihan'],
+    wa: ['Nomor WhatsApp']
+  },
+  cardTitle: ['KARTU MINAT PERSEMBAHAN'],
+  cardSubtitle: ['Pelatihan Sepenuh Waktu Indonesia']
+};
+const modern = (v, old) => (typeof v === 'string' && (old || []).includes(v.trim()) ? '' : v);
+
+// Kolom yang tampil per jenjang (id jenjang bawaan; jenjang buatan Koordinator menampilkan semua kecuali Tahun Masuk Kuliah)
+export function cardFieldsFor(education) {
+  const e = String(education || '');
+  return {
+    school: e !== 'kerja',
+    major: e !== 'smp' && e !== 'kerja',
+    semester: e !== 'kerja' && e !== 'lainnya',
+    entryYear: e === 'kuliah'
+  };
+}
+export const INTAKES = ['jan', 'jun'];
 
 export function normInterestForm(raw) {
   const d = raw && typeof raw === 'object' ? raw : {};
   const D = DEFAULT_INTEREST_FORM;
   const L = d.labels && typeof d.labels === 'object' ? d.labels : {};
   const labels = {};
-  for (const k of Object.keys(D.labels)) labels[k] = s(L[k], 60, D.labels[k]);
+  for (const k of Object.keys(D.labels)) labels[k] = s(modern(L[k], LEGACY_DEFAULTS.labels[k]), 60, D.labels[k]);
   const seen = new Set();
   let educationOptions = arr(d.educationOptions)
     .map((o, i) => ({ id: safeId(o?.id, `opt${i}`), label: s(o?.label, 40) }))
@@ -104,12 +140,15 @@ export function normInterestForm(raw) {
       title: s(co.title, 60, D.co.title),
       badge: s(co.badge, 40, ''),
       text: s(co.text, 300, D.co.text),
-      eligible: (d.co === undefined ? D.co.eligible : arr(co.eligible)) // Firebase menghapus [] → objek co tersimpan tanpa eligible = tidak ada.map((x) => String(x)).filter((x) => optIds.has(x))
+      // Firebase menghapus [] → objek co tersimpan tanpa eligible = tidak ada
+      eligible: (d.co === undefined ? D.co.eligible : arr(co.eligible)).map((x) => String(x)).filter((x) => optIds.has(x))
     },
     questions,
     consentText: s(d.consentText, 400, D.consentText),
-    cardTitle: s(d.cardTitle, 40, D.cardTitle),
-    cardSubtitle: s(d.cardSubtitle, 60, D.cardSubtitle),
+    cardTitle: s(modern(d.cardTitle, LEGACY_DEFAULTS.cardTitle), 40, D.cardTitle),
+    cardSubtitle: s(modern(d.cardSubtitle, LEGACY_DEFAULTS.cardSubtitle), 60, D.cardSubtitle),
+    cardVerse: s(d.cardVerse, 160, D.cardVerse),
+    cardVerseRef: s(d.cardVerseRef, 40, D.cardVerseRef),
     cardFooter: s(d.cardFooter, 60, D.cardFooter)
   };
 }
@@ -183,7 +222,16 @@ export class FormError extends Error {
   }
 }
 
-export function validateInterest(input, formRaw, year = new Date().getFullYear()) {
+// Tanggal lahir YYYY-MM-DD yang benar-benar ada di kalender
+function parseBirthDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? '').trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? { y, iso: m[0] } : null;
+}
+
+export function validateInterest(input, formRaw, year = new Date().getFullYear(), month = new Date().getMonth() + 1) {
   const form = normInterestForm(formRaw);
   const d = input && typeof input === 'object' ? input : {};
   const name = cleanText(d.name, 80).replace(/\s+/g, ' ');
@@ -204,6 +252,27 @@ export function validateInterest(input, formRaw, year = new Date().getFullYear()
   if (wa && (wa.length < 9 || wa.length > 15)) throw new FormError('Nomor WhatsApp tidak valid.', 'wa', 'WhatsApp number is not valid.');
   if (!wa && form.waMode === 'required') throw new FormError('Nomor WhatsApp wajib diisi.', 'wa', 'WhatsApp number is required.');
   if (joinCO && !wa) throw new FormError(`Nomor WhatsApp wajib diisi untuk bergabung dengan ${form.co.title}.`, 'wa', `A WhatsApp number is required to join ${form.co.title}.`);
+  // Kolom Kartu Minat cetak
+  const lb = form.labels;
+  const show = cardFieldsFor(opt.id);
+  const efataId = cleanText(d.efataId, 40);
+  const birth = parseBirthDate(d.birthDate);
+  if (!birth) throw new FormError(`${lb.birthDate} wajib diisi dengan benar.`, 'birthDate', `${lb.birthDate} is required and must be a valid date.`);
+  if (birth.y < year - 70 || birth.y > year - 8) throw new FormError(`${lb.birthDate} tidak masuk akal. Periksa tahunnya.`, 'birthDate', `${lb.birthDate} looks wrong. Please check the year.`);
+  const hall = cleanText(d.hall, 40);
+  const school = show.school ? cleanText(d.school, 80) : '';
+  const major = show.major ? cleanText(d.major, 60) : '';
+  const semester = show.semester ? cleanText(d.semester, 20) : '';
+  let entryYear = '';
+  if (show.entryYear && d.entryYear !== undefined && d.entryYear !== null && String(d.entryYear).trim() !== '') {
+    entryYear = Number.parseInt(d.entryYear, 10);
+    if (!Number.isInteger(entryYear) || entryYear < year - 15 || entryYear > year + 1) throw new FormError(`${lb.entryYear} tidak valid.`, 'entryYear', `${lb.entryYear} is not valid.`);
+  }
+  const intake = INTAKES.includes(d.intake) ? d.intake : '';
+  if (!intake) throw new FormError(`Pilih JAN atau JUN untuk ${lb.trainingYear}.`, 'intake', `Choose JAN or JUN for ${lb.trainingYear}.`);
+  if (trainingYear === year && (intake === 'jan' ? 1 : 6) < month) {
+    throw new FormError(`${lb.trainingYear} ${intake.toUpperCase()} ${trainingYear} sudah lewat. Pilih angkatan berikutnya.`, 'intake', `${lb.trainingYear} ${intake.toUpperCase()} ${trainingYear} has already passed. Choose a later intake.`);
+  }
   const rawAnswers = d.answers && typeof d.answers === 'object' ? d.answers : {};
   const answers = {};
   for (const q of form.questions) {
@@ -220,7 +289,7 @@ export function validateInterest(input, formRaw, year = new Date().getFullYear()
     if (v) answers[q.id] = v;
   }
   if (d.consent !== true) throw new FormError('Persetujuan pengiriman data wajib dicentang.', 'consent', 'You must agree to send your data.');
-  return { name, local, gender, education: opt.id, educationLabel: opt.label, trainingYear, wa, joinCO, answers };
+  return { efataId, name, gender, birthDate: birth.iso, local, hall, wa, education: opt.id, educationLabel: opt.label, school, major, semester, entryYear, trainingYear, intake, joinCO, answers };
 }
 
 // Label jawaban untuk rekap (pertanyaan yang sudah dihapus tetap tampil dengan id-nya)

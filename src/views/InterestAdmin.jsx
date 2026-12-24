@@ -43,7 +43,7 @@ const QR_TARGETS = {
     }
   }
 };
-import { EDUCATION_LABELS } from '../lib/ecard.js';
+import { EDUCATION_LABELS, formatBirthDate } from '../lib/ecard.js';
 import { copyToClipboard, downloadFile, relativeTime } from '../lib/utils.js';
 
 function qrSvg(text) {
@@ -156,7 +156,7 @@ function InterestRecap() {
 
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return (items || []).filter((x) => !s || [x.name, x.local, x.cardNo, x.wa].some((t) => String(t || '').toLowerCase().includes(s)));
+    return (items || []).filter((x) => !s || [x.name, x.local, x.cardNo, x.wa, x.efataId, x.school, x.hall].some((t) => String(t || '').toLowerCase().includes(s)));
   }, [items, q]);
 
   const stats = useMemo(() => {
@@ -170,30 +170,48 @@ function InterestRecap() {
 
   const exportCsv = () => {
     const extra = answerColumns(form, items);
+    const lb = form.labels;
+    // Urutan kolom mengikuti Kartu Minat cetak, lalu data tambahan aplikasi
     const header = [
       L('No Kartu', 'Card no.'),
-      L('Nama', 'Name'),
-      L('Saudara/Saudari', 'Brother/Sister'),
-      L('Asal Lokal', 'Home locality'),
-      L('Jenjang', 'Education level'),
-      L('Tahun Mendaftar', 'Application year'),
-      L('Tahun Masuk Pelatihan', 'Training start year'),
+      tr(lb.efataId),
+      tr(lb.name),
+      tr(lb.gender),
+      tr(lb.birthDate),
+      tr(lb.local),
+      tr(lb.hall),
+      tr(lb.wa),
+      tr(lb.education),
+      tr(lb.school),
+      tr(lb.major),
+      tr(lb.semester),
+      tr(lb.entryYear),
+      L('Perkiraan Masuk FTTI (JAN/JUN)', 'Expected FTTI intake (JAN/JUN)'),
+      L('Tahun Masuk FTTI', 'FTTI intake year'),
+      tr(lb.regYear),
       tr(form.co.title),
-      'WhatsApp',
       ...extra.map((c) => tr(c.label)),
       L('Diisi Oleh', 'Filled in by'),
       L('Tanggal', 'Date')
     ];
     const rows = (items || []).map((x) => [
       x.cardNo,
+      x.efataId || '',
       x.name,
-      x.gender === 'saudari' ? L('Saudari', 'Sister') : L('Saudara', 'Brother'),
+      x.gender === 'saudari' ? L('Perempuan (Saudari)', 'Female (Sister)') : L('Laki-laki (Saudara)', 'Male (Brother)'),
+      x.birthDate || '',
       x.local,
-      tr(x.educationLabel || EDUCATION_LABELS[x.education] || x.education),
-      x.regYear,
-      x.trainingYear,
-      x.joinCO ? L('Ya', 'Yes') : L('Tidak', 'No'),
+      x.hall || '',
       x.wa,
+      tr(x.educationLabel || EDUCATION_LABELS[x.education] || x.education),
+      x.school || '',
+      x.major || '',
+      x.semester || '',
+      x.entryYear || '',
+      x.intake ? x.intake.toUpperCase() : '',
+      x.trainingYear,
+      x.regYear,
+      x.joinCO ? L('Ya', 'Yes') : L('Tidak', 'No'),
       ...extra.map((c) => (x.answers?.[c.id] === true ? L('Ya', 'Yes') : x.answers?.[c.id] ?? '')),
       x.by,
       new Date(x.updatedAt || x.at).toLocaleString(locale())
@@ -298,8 +316,20 @@ function InterestRecap() {
                   {x.joinCO && <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">{tr(form.co.title)}</Pill>}
                 </div>
                 <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
-                  {L('Lokal', 'Locality')} {x.local} • {tr(x.educationLabel || EDUCATION_LABELS[x.education] || x.education)} • {L('Daftar', 'Applied')} {x.regYear} → {L('Pelatihan', 'Training')} <b>{x.trainingYear}</b>
+                  {L('Lokal', 'Locality')} {x.local}
+                  {x.hall ? ` (${x.hall})` : ''} • {tr(x.educationLabel || EDUCATION_LABELS[x.education] || x.education)} • {L('Daftar', 'Applied')} {x.regYear} → FTTI{' '}
+                  <b>
+                    {x.intake ? `${x.intake.toUpperCase()} ` : ''}
+                    {x.trainingYear}
+                  </b>
                 </div>
+                {(x.birthDate || x.school || x.efataId) && (
+                  <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                    {[x.efataId && `Efata ${x.efataId}`, x.birthDate && `${L('Lahir', 'Born')} ${formatBirthDate(x.birthDate)}`, [x.school, x.major, x.semester].filter(Boolean).join(', '), x.entryYear && `${L('Masuk kuliah', 'Uni entry')} ${x.entryYear}`]
+                      .filter(Boolean)
+                      .join(' • ')}
+                  </div>
+                )}
                 {x.answers && Object.keys(x.answers).length > 0 && (
                   <div className="mt-1 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
                     {answerColumns(form, [x])

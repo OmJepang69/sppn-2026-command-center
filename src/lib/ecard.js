@@ -1,7 +1,8 @@
 // E-Card "Kartu Minat Persembahan Pelatihan Sepenuh Waktu" — digambar di <canvas>
 // sepenuhnya di perangkat (foto tidak pernah dikirim ke server).
-// Palet mengikuti handout SPPN 2026: navy, oranye, krem.
+// Tata letak & warna mengikuti Kartu Minat cetak FTTI (desain Canva panitia).
 import { L, tr } from './i18n.js';
+import { cardFieldsFor } from '../../shared/forms.js';
 
 export const EDUCATION_LABELS = {
   smp: 'SMP',
@@ -11,14 +12,12 @@ export const EDUCATION_LABELS = {
   lainnya: 'Lainnya'
 };
 
-const NAVY = '#13235B';
-const NAVY_2 = '#1E3487';
 const ORANGE = '#E8692E';
-const CREAM = '#F6EEDF';
+const YELLOW = '#F7C74D'; // warna panel Kartu Minat cetak
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
-export const CARD_W = 1080;
-export const CARD_H = 1350;
+export const CARD_W = 1750;
+export const CARD_H = 1000;
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -100,155 +99,217 @@ export async function prepareFormalPhoto(file, outW = 600, outH = 800) {
   }
 }
 
+// Format tanggal lahir YYYY-MM-DD → "28 Februari 2008" / "28 February 2008"
+export function formatBirthDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return '';
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return dt.toLocaleDateString(L('id-ID', 'en-GB'), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+// Nomor HP disamarkan di e-card (gambar mudah tersebar): 0812-****-5678
+export function maskPhone(wa) {
+  const d = String(wa || '').replace(/\D/g, '').replace(/^62/, '0');
+  if (d.length < 8) return d;
+  return `${d.slice(0, 4)}-${'*'.repeat(Math.min(4, d.length - 8))}-${d.slice(-4)}`.replace('--', '-');
+}
+
+export const genderLabel = (g) => (g === 'saudari' ? L('Perempuan (Saudari)', 'Female (Sister)') : g === 'saudara' ? L('Laki-laki (Saudara)', 'Male (Brother)') : '');
+
+function wrapLines(ctx, text, maxWidth, maxLines = 3) {
+  const words = String(text || '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(t).width <= maxWidth || !cur) cur = t;
+    else {
+      lines.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) {
+    const keep = lines.slice(0, maxLines);
+    keep[maxLines - 1] = ellipsize(ctx, `${keep[maxLines - 1]} ${lines.slice(maxLines).join(' ')}`, maxWidth);
+    return keep;
+  }
+  return lines;
+}
+
+// Tata letak mengikuti Kartu Minat cetak FTTI (Canva): panel kuning kiri, isian di kanan.
 export async function renderEcard(canvas, { item, photo, form }) {
-  const title = tr(form?.cardTitle || 'KARTU MINAT PERSEMBAHAN');
-  const subtitle = tr(form?.cardSubtitle || 'Pelatihan Sepenuh Waktu Indonesia');
-  const footer = tr(form?.cardFooter || 'Saksi-Saksi Kristus yang Setia');
+  const lb = form?.labels || {};
+  const lab = (k, fb) => tr(lb[k] || fb).toUpperCase();
+  const title = tr(form?.cardTitle || 'KARTU MINAT').toUpperCase();
+  const subtitle = tr(form?.cardSubtitle || 'FULL-TIME TRAINING INDONESIA').toUpperCase();
+  const verse = tr(form?.cardVerse || '');
+  const verseRef = tr(form?.cardVerseRef || '');
+  const footer = tr(form?.cardFooter || '');
   const coTitle = tr(form?.co?.title || 'Consecrated Ones');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext('2d');
-  const W = CARD_W;
+  const PW = 600; // lebar panel kuning
+  const BLACK = '#111111';
+  const INK = '#1E3487';
 
-  // Latar krem + pola lingkaran lembut
-  ctx.fillStyle = CREAM;
-  ctx.fillRect(0, 0, W, CARD_H);
-  ctx.fillStyle = 'rgba(232,105,46,0.07)';
-  ctx.beginPath();
-  ctx.arc(W - 60, 980, 260, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(40, 1180, 180, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  ctx.fillStyle = YELLOW;
+  ctx.fillRect(0, 0, PW, CARD_H);
+  // Garis tipis pemisah panel
+  ctx.fillStyle = 'rgba(0,0,0,0.06)';
+  ctx.fillRect(PW, 0, 4, CARD_H);
 
-  // Kepala navy
-  const headH = 360;
-  const g = ctx.createLinearGradient(0, 0, W, headH);
-  g.addColorStop(0, NAVY);
-  g.addColorStop(1, NAVY_2);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, headH);
-  ctx.fillStyle = 'rgba(255,255,255,0.06)';
-  ctx.beginPath();
-  ctx.arc(W - 120, 40, 220, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(80, headH, 140, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = ORANGE;
-  ctx.fillRect(0, headH - 10, W, 10);
-
+  // --- Panel kiri ---
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = ORANGE;
-  ctx.font = `800 30px ${FONT}`;
-  ctx.fillText('S P P N   2 0 2 6', W / 2, 78);
-  ctx.fillStyle = '#ffffff';
-  fitText(ctx, title, W - 120, 62, 34);
-  ctx.fillText(ellipsize(ctx, title, W - 120), W / 2, 150);
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  fitText(ctx, subtitle, W - 160, 34, 24, 600);
-  ctx.fillText(ellipsize(ctx, subtitle, W - 160), W / 2, 200);
+  ctx.fillStyle = BLACK;
+  fitText(ctx, title, PW - 80, 84, 44);
+  ctx.fillText(ellipsize(ctx, title, PW - 80), PW / 2, 128);
+  ctx.font = `600 30px ${FONT}`;
+  ctx.fillText(ellipsize(ctx, `CARD NUMBER : ${item.cardNo || ''}`, PW - 60), PW / 2, 182);
 
-  // Bingkai foto formal (3:4)
-  const pw = 400;
-  const ph = 533;
-  const px = (W - pw) / 2;
-  const py = 236;
-  ctx.save();
-  ctx.shadowColor = 'rgba(19,35,91,0.35)';
-  ctx.shadowBlur = 40;
-  ctx.shadowOffsetY = 16;
+  // Foto formal (3:4) atau inisial
+  const pw = 228;
+  const ph = 304;
+  const px = (PW - pw) / 2;
+  const py = 226;
   ctx.fillStyle = '#ffffff';
-  roundRect(ctx, px - 14, py - 14, pw + 28, ph + 28, 40);
+  roundRect(ctx, px - 10, py - 10, pw + 20, ph + 20, 26);
   ctx.fill();
-  ctx.restore();
   ctx.save();
-  roundRect(ctx, px, py, pw, ph, 28);
+  roundRect(ctx, px, py, pw, ph, 18);
   ctx.clip();
+  let drawn = false;
   if (photo) {
     try {
-      const img = await loadImage(photo);
-      ctx.drawImage(img, px, py, pw, ph);
+      ctx.drawImage(await loadImage(photo), px, py, pw, ph);
+      drawn = true;
     } catch {
-      photo = null;
+      drawn = false;
     }
   }
-  if (!photo) {
-    const pg = ctx.createLinearGradient(px, py, px + pw, py + ph);
-    pg.addColorStop(0, '#dfe5f5');
-    pg.addColorStop(1, '#c4cdea');
-    ctx.fillStyle = pg;
+  if (!drawn) {
+    ctx.fillStyle = '#FBE3A0';
     ctx.fillRect(px, py, pw, ph);
-    ctx.fillStyle = NAVY;
-    ctx.font = `900 150px ${FONT}`;
+    ctx.fillStyle = BLACK;
+    ctx.font = `900 110px ${FONT}`;
     ctx.textBaseline = 'middle';
-    ctx.fillText(initials(item.name), W / 2, py + ph / 2);
+    ctx.fillText(initials(item.name), PW / 2, py + ph / 2);
     ctx.textBaseline = 'alphabetic';
   }
   ctx.restore();
 
-  // Nama & lokal
-  ctx.fillStyle = NAVY;
-  const nameText = String(item.name || '').toUpperCase();
-  fitText(ctx, nameText, W - 120, 64, 34);
-  ctx.fillText(ellipsize(ctx, nameText, W - 120), W / 2, 880);
-  ctx.fillStyle = ORANGE;
-  ctx.font = `800 38px ${FONT}`;
-  const genderLbl = item.gender === 'saudari' ? L('Saudari', 'Sister') : L('Saudara', 'Brother');
-  ctx.fillText(ellipsize(ctx, L(`${genderLbl} • Lokal ${item.local}`, `${genderLbl} • Local church: ${item.local}`), W - 120), W / 2, 938);
-
-  // Kotak info
-  const boxes = [
-    [L('TAHUN MENDAFTAR', 'YEAR REGISTERED'), String(item.regYear)],
-    [L('TAHUN MASUK PELATIHAN', 'TRAINING START YEAR'), String(item.trainingYear)],
-    [L('JENJANG', 'LEVEL'), tr(item.educationLabel || EDUCATION_LABELS[item.education] || '-')]
-  ];
-  const bw = 304;
-  const gap = 24;
-  const bx0 = (W - (bw * 3 + gap * 2)) / 2;
-  const by = 990;
-  boxes.forEach(([label, value], i) => {
-    const x = bx0 + i * (bw + gap);
-    ctx.fillStyle = '#ffffff';
-    roundRect(ctx, x, by, bw, 150, 28);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(19,35,91,0.12)';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(19,35,91,0.6)';
-    fitText(ctx, label, bw - 30, 22, 16, 800);
-    ctx.fillText(label, x + bw / 2, by + 48);
-    ctx.fillStyle = i === 1 ? ORANGE : NAVY;
-    fitText(ctx, value, bw - 30, 58, 30, 900);
-    ctx.fillText(value, x + bw / 2, by + 115);
-  });
+  // Ayat
+  if (verse) {
+    ctx.fillStyle = BLACK;
+    ctx.font = `600 29px ${FONT}`;
+    const lines = wrapLines(ctx, verse, PW - 90, 3);
+    let y = 620;
+    lines.forEach((ln) => {
+      ctx.fillText(ln, PW / 2, y);
+      y += 40;
+    });
+    if (verseRef) {
+      ctx.font = `800 29px ${FONT}`;
+      ctx.fillText(ellipsize(ctx, verseRef, PW - 90), PW / 2, y + 4);
+    }
+  }
 
   // Lencana Consecrated Ones
   if (item.joinCO) {
-    ctx.font = `800 30px ${FONT}`;
-    const label = ellipsize(ctx, L(`★ Calon Anggota ${coTitle}`, `★ Prospective member of ${coTitle}`), W - 180);
-    const tw = ctx.measureText(label).width + 56;
-    ctx.fillStyle = ORANGE;
-    roundRect(ctx, (W - tw) / 2, 1162, tw, 54, 27);
+    ctx.font = `800 26px ${FONT}`;
+    const label = ellipsize(ctx, `★ ${coTitle}`, PW - 120);
+    const tw = ctx.measureText(label).width + 44;
+    ctx.fillStyle = BLACK;
+    roundRect(ctx, (PW - tw) / 2, 790, tw, 48, 24);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, W / 2, 1200);
+    ctx.fillStyle = YELLOW;
+    ctx.fillText(label, PW / 2, 823);
   }
 
-  // Kaki navy
-  ctx.fillStyle = NAVY;
-  ctx.fillRect(0, CARD_H - 104, W, 104);
-  ctx.fillStyle = ORANGE;
-  ctx.fillRect(0, CARD_H - 104, W, 8);
+  // --- Panel kanan ---
+  const RX = PW + 70;
+  const RMAX = CARD_W - 60;
+  ctx.fillStyle = BLACK;
+  fitText(ctx, subtitle, RMAX - RX, 50, 30);
+  ctx.textAlign = 'center';
+  ctx.fillText(ellipsize(ctx, subtitle, RMAX - RX), (RX + RMAX) / 2, 104);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `800 32px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillText(item.cardNo || '', 56, CARD_H - 40);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  ctx.font = `italic 600 28px ${FONT}`;
-  ctx.fillText(ellipsize(ctx, footer, W - 460), W - 56, CARD_H - 42);
+
+  const show = cardFieldsFor(item.education);
+  const dash = '—';
+  const rows = [
+    [lab('efataId', 'Efata ID'), item.efataId],
+    [lab('name', 'Nama Lengkap'), item.name],
+    [lab('gender', 'Jenis Kelamin'), genderLabel(item.gender)],
+    [lab('birthDate', 'Tanggal Lahir'), formatBirthDate(item.birthDate)],
+    [lab('local', 'Lokalitas'), item.local],
+    [lab('hall', 'Hall'), item.hall],
+    [lab('wa', 'Nomor HP'), maskPhone(item.wa)],
+    [lab('school', 'Universitas / Sekolah'), show.school ? item.school : dash],
+    [lab('major', 'Jurusan'), show.major ? item.major : dash],
+    [lab('semester', 'Semester / Kelas'), show.semester ? item.semester : dash],
+    [lab('entryYear', 'Tahun Masuk Kuliah'), show.entryYear && item.entryYear ? String(item.entryYear) : dash]
+  ];
+  const y0 = 196;
+  const step = 63;
+  const labelFont = `800 33px ${FONT}`;
+  const valueFont = `600 33px ${FONT}`;
+  rows.forEach(([label, value], i) => {
+    const y = y0 + i * step;
+    ctx.font = labelFont;
+    ctx.fillStyle = BLACK;
+    const lt = `${label} :`;
+    ctx.fillText(lt, RX, y);
+    const vx = RX + ctx.measureText(lt).width + 18;
+    ctx.font = valueFont;
+    const v = String(value || '').trim();
+    ctx.fillStyle = v && v !== dash ? INK : '#9aa3b5';
+    ctx.fillText(ellipsize(ctx, v || dash, RMAX - vx), vx, y);
+  });
+
+  // Perkiraan masuk FTTI: JAN / JUN (yang dipilih dilingkari) + tahun
+  const yI = y0 + rows.length * step;
+  ctx.font = labelFont;
+  ctx.fillStyle = BLACK;
+  const lt = `${lab('trainingYear', 'Perkiraan Masuk FTTI')} :`;
+  ctx.fillText(lt, RX, yI);
+  let x = RX + ctx.measureText(lt).width + 40;
+  const opts = [
+    ['jan', 'JAN'],
+    ['jun', 'JUN']
+  ];
+  opts.forEach(([id, text], i) => {
+    ctx.font = labelFont;
+    ctx.fillStyle = BLACK;
+    const w = ctx.measureText(text).width;
+    ctx.fillText(text, x, yI);
+    if (item.intake === id) {
+      ctx.strokeStyle = ORANGE;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, yI - 12, w / 2 + 18, 30, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    x += w;
+    if (i === 0) {
+      ctx.fillText('/', x + 30, yI);
+      x += ctx.measureText('/').width + 60;
+    }
+  });
+  ctx.font = valueFont;
+  ctx.fillStyle = INK;
+  ctx.fillText(String(item.trainingYear || ''), x + 40, yI);
+
+  if (footer) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8a93a6';
+    ctx.font = `italic 600 24px ${FONT}`;
+    ctx.fillText(ellipsize(ctx, `SPPN 2026 · ${footer}`, RMAX - RX), RMAX, CARD_H - 34);
+  }
   ctx.textAlign = 'center';
   return canvas;
 }

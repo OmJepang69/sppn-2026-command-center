@@ -10,13 +10,20 @@ import { uid, cx } from '../lib/utils.js';
 import { L, tr } from '../lib/i18n.js';
 
 const LABEL_FIELDS = [
+  ['efataId', 'Efata ID', 'Efata ID'],
   ['name', 'Nama', 'Name'],
-  ['gender', 'Saudara/Saudari', 'Brother/Sister'],
-  ['local', 'Asal lokal', 'Home locality'],
+  ['gender', 'Jenis kelamin', 'Gender'],
+  ['birthDate', 'Tanggal lahir', 'Date of birth'],
+  ['local', 'Lokalitas', 'Locality'],
+  ['hall', 'Hall', 'Hall'],
+  ['wa', 'Nomor HP', 'Phone number'],
   ['education', 'Jenjang', 'Education level'],
-  ['regYear', 'Tahun mendaftar', 'Application year'],
-  ['trainingYear', 'Tahun masuk pelatihan', 'Training start year'],
-  ['wa', 'WhatsApp', 'WhatsApp']
+  ['school', 'Universitas/sekolah', 'University/school'],
+  ['major', 'Jurusan', 'Major'],
+  ['semester', 'Semester/kelas', 'Semester/grade'],
+  ['entryYear', 'Tahun masuk kuliah', 'University entry year'],
+  ['trainingYear', 'Perkiraan masuk FTTI', 'Expected FTTI intake'],
+  ['regYear', 'Tahun mendaftar', 'Application year']
 ];
 
 function Toggle({ checked, onChange, children, id }) {
@@ -230,8 +237,14 @@ export default function InterestFormEditor() {
           <Field label={L('Judul kartu', 'Card title')}>
             <TextInput value={draft.cardTitle} maxLength={40} onChange={(e) => set({ cardTitle: e.target.value })} />
           </Field>
-          <Field label={L('Sub-judul', 'Subtitle')}>
+          <Field label={L('Judul pelatihan (kanan atas)', 'Training title (top right)')}>
             <TextInput value={draft.cardSubtitle} maxLength={60} onChange={(e) => set({ cardSubtitle: e.target.value })} />
+          </Field>
+          <Field label={L('Ayat di kartu', 'Verse on the card')}>
+            <TextArea rows={2} value={draft.cardVerse} maxLength={160} onChange={(e) => set({ cardVerse: e.target.value })} />
+          </Field>
+          <Field label={L('Rujukan ayat', 'Verse reference')}>
+            <TextInput value={draft.cardVerseRef} maxLength={40} onChange={(e) => set({ cardVerseRef: e.target.value })} />
           </Field>
           <Field label={L('Kaki kartu', 'Card footer')}>
             <TextInput value={draft.cardFooter} maxLength={60} onChange={(e) => set({ cardFooter: e.target.value })} />

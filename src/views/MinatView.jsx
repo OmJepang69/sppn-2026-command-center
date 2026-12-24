@@ -6,8 +6,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info } from 'lucide-react';
 import { useApp } from '../context.js';
 import { Glass, Btn, CardHeader, Pill, TextInput, TextArea, Select, Field, Inset } from '../components/ui.jsx';
-import { validateInterest } from '../../shared/forms.js';
-import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName } from '../lib/ecard.js';
+import { validateInterest, cardFieldsFor } from '../../shared/forms.js';
+import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName, formatBirthDate, genderLabel } from '../lib/ecard.js';
 import { cx, readLocal, writeLocal, removeLocal } from '../lib/utils.js';
 import { L, tr, getLang } from '../lib/i18n.js';
 
@@ -17,7 +17,7 @@ function Radio({ name, value, checked, onChange, children }) {
   return (
     <label
       className={cx(
-        'flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 text-[15px] font-bold transition',
+        'flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl border px-3 py-1.5 text-center text-[15px] font-bold leading-tight transition',
         checked
           ? 'border-transparent bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 shadow-md'
           : 'border-slate-200 bg-white/70 text-slate-600 hover:border-amber-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
@@ -43,7 +43,11 @@ export default function MinatView() {
   const cfg = shared.interestForm;
   const lb = cfg.labels;
   const saved = personal.interest || null;
-  const year = new Date().getFullYear();
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  // Angkatan JUN tahun ini sudah lewat setelah Juni → daftar tahun mulai tahun depan
+  const firstYear = month > 6 ? year + 1 : year;
   const [editing, setEditing] = useState(!saved?.item);
   const [photo, setPhoto] = useState(() => readLocal(LS_PHOTO, ''));
   const [busy, setBusy] = useState(false);
@@ -54,12 +58,20 @@ export default function MinatView() {
   const [form, setForm] = useState(() => {
     const it = saved?.item;
     return {
+      efataId: it?.efataId || '',
       name: it?.name || personal.profile.name || store.session?.name || '',
       gender: it?.gender || '',
+      birthDate: it?.birthDate || '',
       local: it?.local || '',
+      hall: it?.hall || '',
       education: it?.education || '',
-      trainingYear: String(it?.trainingYear || year + 1),
-      wa: it?.wa || '',
+      school: it?.school || '',
+      major: it?.major || '',
+      semester: it?.semester || '',
+      entryYear: it?.entryYear ? String(it.entryYear) : '',
+      trainingYear: String(Math.max(Number(it?.trainingYear) || 0, firstYear) || year + 1),
+      intake: it?.intake || '',
+      wa: it?.wa ? String(it.wa).replace(/^62/, '0') : '',
       joinCO: Boolean(it?.joinCO),
       answers: it?.answers && typeof it.answers === 'object' ? { ...it.answers } : {},
       consent: false
@@ -67,7 +79,9 @@ export default function MinatView() {
   });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setAnswer = (id, v) => setForm((f) => ({ ...f, answers: { ...f.answers, [id]: v } }));
-  const years = useMemo(() => Array.from({ length: cfg.yearSpan + 1 }, (_, i) => year + i), [year, cfg.yearSpan]);
+  const years = useMemo(() => Array.from({ length: year + cfg.yearSpan - firstYear + 1 }, (_, i) => firstYear + i), [year, firstYear, cfg.yearSpan]);
+  const entryYears = useMemo(() => Array.from({ length: 17 }, (_, i) => year + 1 - i), [year]);
+  const show = cardFieldsFor(form.education);
   const coEligible = cfg.co.enabled && cfg.co.eligible.includes(form.education);
   const joinCO = coEligible && form.joinCO;
   const waLabel =
@@ -95,11 +109,19 @@ export default function MinatView() {
     e.preventDefault();
     setErr('');
     const payload = {
+      efataId: form.efataId.trim(),
       name: form.name.trim(),
       gender: form.gender,
+      birthDate: form.birthDate,
       local: form.local.trim(),
+      hall: form.hall.trim(),
       education: form.education,
+      school: show.school ? form.school.trim() : '',
+      major: show.major ? form.major.trim() : '',
+      semester: show.semester ? form.semester.trim() : '',
+      entryYear: show.entryYear ? form.entryYear : '',
       trainingYear: Number(form.trainingYear),
+      intake: form.intake,
       wa: cfg.waMode === 'hidden' ? '' : form.wa.trim(),
       joinCO,
       answers: form.answers,
@@ -116,7 +138,7 @@ export default function MinatView() {
           }
         : cfg;
     try {
-      validateInterest(payload, checkCfg, year); // pra-cek di perangkat — aturan sama dengan server
+      validateInterest(payload, checkCfg, year, month); // pra-cek di perangkat — aturan sama dengan server
     } catch (ex) {
       return setErr(ex.field === 'consent' ? L('Centang persetujuan pengiriman data terlebih dahulu.', 'Please tick the data consent box first.') : L(ex.message, ex.en));
     }
@@ -178,6 +200,10 @@ export default function MinatView() {
         <form onSubmit={submit} className="grid gap-5 lg:grid-cols-12">
           <Glass className="space-y-4 p-5 sm:p-6 lg:col-span-7">
             <CardHeader icon={Sparkles} gradient="from-amber-400 to-orange-600" title={L('Data Minat Persembahan Diri', 'Consecration Interest Details')} subtitle={L('Lengkapi data berikut dengan jujur di hadapan Tuhan.', 'Fill in the details below honestly before the Lord.')} />
+            <CardStrip form={cfg} />
+            <Field label={L(`${tr(lb.efataId)} (opsional)`, `${tr(lb.efataId)} (optional)`)}>
+              <TextInput value={form.efataId} maxLength={40} onChange={(e) => set('efataId', e.target.value)} placeholder={L('Kosongkan bila belum punya', 'Leave empty if you do not have one')} />
+            </Field>
             <Field label={tr(lb.name)}>
               <TextInput value={form.name} maxLength={80} autoComplete="name" onChange={(e) => set('name', e.target.value)} placeholder={L('Sesuai name tag', 'As on your name tag')} />
             </Field>
@@ -185,18 +211,37 @@ export default function MinatView() {
               <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">{tr(lb.gender)}</div>
               <div className="flex gap-2">
                 <Radio name="gender" value="saudara" checked={form.gender === 'saudara'} onChange={(v) => set('gender', v)}>
-                  {L('Saudara', 'Brother')}
+                  <span>
+                    {L('Laki-laki', 'Male')}
+                    <span className="block text-xs font-semibold opacity-80">{L('Saudara', 'Brother')}</span>
+                  </span>
                 </Radio>
                 <Radio name="gender" value="saudari" checked={form.gender === 'saudari'} onChange={(v) => set('gender', v)}>
-                  {L('Saudari', 'Sister')}
+                  <span>
+                    {L('Perempuan', 'Female')}
+                    <span className="block text-xs font-semibold opacity-80">{L('Saudari', 'Sister')}</span>
+                  </span>
                 </Radio>
               </div>
             </div>
-            <Field label={tr(lb.local)}>
-              <TextInput value={form.local} maxLength={80} onChange={(e) => set('local', e.target.value)} placeholder={tr(cfg.localPlaceholder)} />
-            </Field>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={tr(lb.education)}>
+              <Field label={tr(lb.birthDate)}>
+                <TextInput type="date" value={form.birthDate} min={`${year - 70}-01-01`} max={`${year - 8}-12-31`} autoComplete="bday" onChange={(e) => set('birthDate', e.target.value)} />
+              </Field>
+              <Field label={tr(lb.local)}>
+                <TextInput value={form.local} maxLength={80} onChange={(e) => set('local', e.target.value)} placeholder={tr(cfg.localPlaceholder)} />
+              </Field>
+              <Field label={L(`${tr(lb.hall)} (opsional)`, `${tr(lb.hall)} (optional)`)}>
+                <TextInput value={form.hall} maxLength={40} onChange={(e) => set('hall', e.target.value)} placeholder={L('cth: Hall 3', 'e.g. Hall 3')} />
+              </Field>
+              {cfg.waMode !== 'hidden' && (
+                <Field label={waLabel}>
+                  <TextInput value={form.wa} inputMode="tel" autoComplete="tel" maxLength={20} onChange={(e) => set('wa', e.target.value)} placeholder="08xx-xxxx-xxxx" />
+                </Field>
+              )}
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={tr(lb.education)} className="sm:col-span-2">
                 <Select value={form.education} onChange={(e) => set('education', e.target.value)}>
                   <option value="">{L('— Pilih —', '— Choose —')}</option>
                   {cfg.educationOptions.map((o) => (
@@ -206,18 +251,53 @@ export default function MinatView() {
                   ))}
                 </Select>
               </Field>
-              <Field label={tr(lb.regYear)}>
-                <TextInput value={saved?.item?.regYear || year} readOnly className="opacity-70" />
-              </Field>
-              <Field label={tr(lb.trainingYear)} className="sm:col-span-2">
-                <Select value={form.trainingYear} onChange={(e) => set('trainingYear', e.target.value)}>
+              {form.education && show.school && (
+                <Field label={tr(lb.school)} className="sm:col-span-2">
+                  <TextInput value={form.school} maxLength={80} onChange={(e) => set('school', e.target.value)} placeholder={L('cth: Universitas Indonesia / SMA Negeri 1 Bekasi', 'e.g. University of Indonesia / SMA Negeri 1 Bekasi')} />
+                </Field>
+              )}
+              {form.education && show.major && (
+                <Field label={tr(lb.major)}>
+                  <TextInput value={form.major} maxLength={60} onChange={(e) => set('major', e.target.value)} placeholder={L('cth: Teknik Sipil / IPA', 'e.g. Civil Engineering / Science')} />
+                </Field>
+              )}
+              {form.education && show.semester && (
+                <Field label={tr(lb.semester)}>
+                  <TextInput value={form.semester} maxLength={20} onChange={(e) => set('semester', e.target.value)} placeholder={L('cth: Semester 5 / Kelas XII', 'e.g. Semester 5 / Grade 12')} />
+                </Field>
+              )}
+              {form.education && show.entryYear && (
+                <Field label={tr(lb.entryYear)}>
+                  <Select value={form.entryYear} onChange={(e) => set('entryYear', e.target.value)}>
+                    <option value="">{L('— Pilih —', '— Choose —')}</option>
+                    {entryYears.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+            </div>
+            <div>
+              <div className="mb-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">{tr(lb.trainingYear)}</div>
+              <div className="flex flex-wrap gap-2">
+                <div className="flex min-w-[12rem] flex-1 gap-2">
+                  <Radio name="intake" value="jan" checked={form.intake === 'jan'} onChange={(v) => set('intake', v)}>
+                    JAN
+                  </Radio>
+                  <Radio name="intake" value="jun" checked={form.intake === 'jun'} onChange={(v) => set('intake', v)}>
+                    JUN
+                  </Radio>
+                </div>
+                <Select aria-label={L(`Tahun ${tr(lb.trainingYear)}`, `${tr(lb.trainingYear)} year`)} className="min-w-[8rem] flex-1" value={form.trainingYear} onChange={(e) => set('trainingYear', e.target.value)}>
                   {years.map((y) => (
                     <option key={y} value={y}>
                       {y}
                     </option>
                   ))}
                 </Select>
-              </Field>
+              </div>
             </div>
             {coEligible && (
               <Inset className="space-y-2 border border-orange-400/30 p-4">
@@ -229,11 +309,6 @@ export default function MinatView() {
                   {tr(cfg.co.text)}
                 </Check>
               </Inset>
-            )}
-            {cfg.waMode !== 'hidden' && (
-              <Field label={waLabel}>
-                <TextInput value={form.wa} inputMode="tel" autoComplete="tel" maxLength={20} onChange={(e) => set('wa', e.target.value)} placeholder="08xx-xxxx-xxxx" />
-              </Field>
             )}
             {cfg.questions.map((q) => (
               <Question key={q.id} q={q} value={form.answers[q.id]} onChange={(v) => setAnswer(q.id, v)} />
@@ -288,6 +363,20 @@ export default function MinatView() {
   );
 }
 
+// Kepala bergaya Kartu Minat cetak: panel kuning (judul + ayat) dan judul pelatihan
+function CardStrip({ form }) {
+  return (
+    <div className="flex overflow-hidden rounded-2xl border border-black/5 shadow-sm" aria-hidden="true">
+      <div className="flex w-[38%] shrink-0 flex-col justify-center gap-1 bg-[#F7C74D] px-3 py-3 text-center text-slate-950">
+        <div className="text-lg font-black leading-tight tracking-tight sm:text-xl">{tr(form.cardTitle).toUpperCase()}</div>
+        <div className="text-[11px] font-semibold leading-snug">{tr(form.cardVerse)}</div>
+        <div className="text-[11px] font-extrabold">{tr(form.cardVerseRef)}</div>
+      </div>
+      <div className="flex flex-1 items-center justify-center bg-white px-3 py-3 text-center text-sm font-black uppercase tracking-wide text-slate-950 sm:text-base">{tr(form.cardSubtitle)}</div>
+    </div>
+  );
+}
+
 function Question({ q, value, onChange }) {
   const label = `${tr(q.label)}${q.required ? ' *' : ''}`;
   if (q.type === 'checkbox') {
@@ -331,7 +420,7 @@ function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemoveP
   const [preview, setPreview] = useState('');
   const [rendering, setRendering] = useState(true);
   // Gambar ulang e-card saat bahasa / terjemahan teks kartu berubah
-  const langKey = [getLang(), tr(form.cardTitle), tr(form.cardSubtitle), tr(form.cardFooter), tr(form.co.title)].join('|');
+  const langKey = [getLang(), tr(form.cardTitle), tr(form.cardSubtitle), tr(form.cardVerse), tr(form.cardVerseRef), tr(form.cardFooter), tr(form.co.title), ...Object.values(form.labels).map(tr)].join('|');
 
   useEffect(() => {
     let cancelled = false;
@@ -379,9 +468,9 @@ function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemoveP
     <div className="grid gap-5 lg:grid-cols-12">
       <Glass className="flex items-center justify-center p-4 sm:p-6 lg:col-span-7">
         {preview ? (
-          <img src={preview} alt={L(`E-card kartu minat ${item.name}`, `Interest card e-card for ${item.name}`)} className="w-full max-w-md rounded-3xl shadow-2xl" />
+          <img src={preview} alt={L(`E-card kartu minat ${item.name}`, `Interest card e-card for ${item.name}`)} className="w-full max-w-2xl rounded-2xl shadow-2xl ring-1 ring-black/5" />
         ) : (
-          <div className="flex aspect-[4/5] w-full max-w-md items-center justify-center rounded-3xl bg-slate-200/60 text-slate-500 dark:bg-white/5">
+          <div className="flex aspect-[7/4] w-full max-w-2xl items-center justify-center rounded-3xl bg-slate-200/60 text-slate-500 dark:bg-white/5">
             <Loader2 className="h-6 w-6 animate-spin" />
           </div>
         )}
@@ -391,12 +480,14 @@ function EcardPanel({ item, form, photo, canEdit, onEdit, onPickPhoto, onRemoveP
           <CardHeader icon={HeartHandshake} gradient="from-amber-400 to-orange-600" title={L('Kartu Minat Anda', 'Your Interest Card')} subtitle={`No. ${item.cardNo}`} />
           <dl className="grid grid-cols-2 gap-3 text-[15px]">
             {[
-              [L('Nama', 'Name'), item.name],
-              [L('Asal Lokal', 'Local church'), item.local],
-              [L('Tahun Mendaftar', 'Year registered'), item.regYear],
-              [L('Masuk Pelatihan', 'Training start'), item.trainingYear],
-              [L('Jenjang', 'Level'), tr(item.educationLabel || EDUCATION_LABELS[item.education] || '—')],
-              [tr(form.co.title), item.joinCO ? L('Ya (prototipe)', 'Yes (prototype)') : '—']
+              [tr(form.labels.name), item.name],
+              [tr(form.labels.gender), genderLabel(item.gender) || '—'],
+              [tr(form.labels.birthDate), formatBirthDate(item.birthDate) || '—'],
+              [tr(form.labels.local), item.local],
+              [tr(form.labels.education), tr(item.educationLabel || EDUCATION_LABELS[item.education] || '—')],
+              [tr(form.labels.trainingYear), item.intake ? `${item.intake.toUpperCase()} ${item.trainingYear}` : item.trainingYear],
+              [tr(form.labels.regYear), item.regYear],
+              [tr(form.co.title), item.joinCO ? L('Ya', 'Yes') : '—']
             ].map(([k, v]) => (
               <div key={k} className="min-w-0">
                 <dt className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{k}</dt>

@@ -2,6 +2,21 @@
 // Dimuat hanya saat bahasa English dipilih. Koordinator dapat menimpa per teks di Admin Studio → Bahasa / English.
 // Lirik kidung sengaja tidak diterjemahkan di sini.
 export default {
+ "Efata ID": "Efata ID",
+ "Jenis Kelamin": "Gender",
+ "Tanggal Lahir": "Date of Birth",
+ "Lokalitas": "Locality",
+ "Hall": "Hall",
+ "Nomor HP": "Phone Number",
+ "Universitas / Sekolah": "University / School",
+ "Jurusan": "Major",
+ "Semester / Kelas": "Semester / Grade",
+ "Tahun Masuk Kuliah": "University Entry Year",
+ "Perkiraan Masuk FTTI": "Expected FTTI Intake",
+ "KARTU MINAT": "INTEREST CARD",
+ "FULL-TIME TRAINING INDONESIA": "FULL-TIME TRAINING INDONESIA",
+ "Ia yang memanggil kamu adalah setia, Ia juga akan menggenapinya.": "Faithful is He who calls you, who also will do it.",
+ "1 Tesalonika 5:24": "1 Thessalonians 5:24",
  "\"Melakukan pekerjaan seorang pemberita Injil\" (2 Tim. 4:5):": "\"Do the work of an evangelist\" (2 Tim. 4:5):",
  "1 Petrus 2:9 — \"Imamat yang rajani... memberitakan perbuatan-perbuatan besar dari Dia\":": "1 Peter 2:9 — \"A royal priesthood... that you may proclaim the great deeds of Him\":",
  "1 Saudara & 2 Saudari": "1 Brother & 2 Sisters",
