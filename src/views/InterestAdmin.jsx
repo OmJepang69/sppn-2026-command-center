@@ -437,7 +437,13 @@ function InterestRecap() {
                 const res = await store.deleteInterest(target.id);
                 if (!res?.ok) return toast(res?.error || L('Gagal menghapus.', 'Failed to delete.'));
                 setItems((list) => (list || []).filter((x) => x.id !== target.id));
-                toast(L(`Data minat ${target.name} dihapus.`, `Interest data of ${target.name} deleted.`));
+                if (res.driveError) {
+                  toast(L(`Data ${target.name} dihapus, tetapi file di Drive gagal dihapus: ${res.driveError}${res.driveFile ? ` (${res.driveFile})` : ''}`, `Data of ${target.name} deleted, but the Drive file could not be deleted: ${res.driveError}${res.driveFile ? ` (${res.driveFile})` : ''}`));
+                } else if (res.driveRemoved > 0) {
+                  toast(L(`Data minat ${target.name} dihapus, e-card di Drive dipindah ke Sampah.`, `Interest data of ${target.name} deleted; the e-card in Drive was moved to Trash.`));
+                } else {
+                  toast(L(`Data minat ${target.name} dihapus.`, `Interest data of ${target.name} deleted.`));
+                }
               }}
             >
               {L('Hapus', 'Delete')}
@@ -447,7 +453,7 @@ function InterestRecap() {
       >
         <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
           {L('Data', 'The data of')} <b>{toDelete?.name}</b> ({toDelete?.cardNo}){' '}
-          {L('akan dihapus dari rekap. E-card yang sudah diunduh peserta tetap ada di perangkat mereka.', 'will be removed from the summary. E-cards participants already downloaded stay on their devices.')}
+          {L('akan dihapus dari rekap, termasuk foto & tanda tangan. Bila Google Drive tersambung, e-card di Drive ikut dipindah ke Sampah. E-card yang sudah diunduh peserta tetap ada di perangkat mereka.', 'will be removed from the summary, including the photo & signature. If Google Drive is connected, the e-card in Drive is moved to Trash too. E-cards participants already downloaded stay on their devices.')}
         </p>
       </Modal>
     </div>

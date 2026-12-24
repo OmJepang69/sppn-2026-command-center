@@ -112,7 +112,8 @@ function driveStatus(cfg, withSecret) {
     rootId: cfg?.rootId || '',
     secret: withSecret ? cfg?.secret || '' : undefined,
     lastOkAt: cfg?.lastOkAt || 0,
-    lastError: cfg?.lastError || ''
+    lastError: cfg?.lastError || '',
+    scriptVersion: cfg?.scriptVersion || 0
   };
 }
 
@@ -208,8 +209,24 @@ export default async function handler(req, res) {
     if (body.action === 'delete') {
       if (!isAdmin) return send(res, 403, { error: msg(req, 'Hanya Koordinator yang dapat menghapus data minat.', 'Only the Coordinator can delete interest data.') });
       if (!isSafeKey(body.id)) return send(res, 400, { error: msg(req, 'ID tidak valid.', 'Invalid ID.') });
+      // E-card di Google Drive ikut dibuang (ke Sampah) — kegagalan Drive tidak menghalangi penghapusan data
+      const item = await fbGet(`${PATH}/${body.id}`);
+      let driveRemoved = null;
+      let driveError = '';
+      const card = String(item?.cardNo || '').replace(/[^A-Za-z0-9-]/g, '');
+      if (card && driveCfg?.url && driveCfg?.secret) {
+        try {
+          // "remove" (bukan "cardNo") agar kode Apps Script versi lama menolak tanpa mengubah apa pun
+          const out = await callDrive(driveCfg, { action: 'delete', remove: card });
+          driveRemoved = Math.max(0, Math.min(50, Number(out.removed) || 0));
+        } catch (e) {
+          driveError = /nomor kartu kosong/.test(String(e.message))
+            ? msg(req, 'Kode Apps Script masih versi lama: file di Drive belum terhapus. Perbarui kode lalu hapus file ini manual.', 'The Apps Script code is an old version: the Drive file was not deleted. Update the code and delete this file manually.')
+            : String(e.message || e).slice(0, 200);
+        }
+      }
       await Promise.all([fbPut(`${PATH}/${body.id}`, null), fbPut(`${MEDIA_PATH}/${body.id}`, null)]);
-      return send(res, 200, { ok: true });
+      return send(res, 200, { ok: true, driveRemoved, driveError, driveFile: item?.drive?.ok ? `${item.drive.folder === 'sister' ? 'Sister' : 'Brother'}/${item.drive.name || ''}` : '' });
     }
 
     // Pengaturan sambungan Google Drive (khusus Koordinator)
@@ -234,6 +251,7 @@ export default async function handler(req, res) {
           const out = await callDrive(next, { ping: true });
           next.lastOkAt = Date.now();
           next.lastError = '';
+          next.scriptVersion = Math.max(0, Math.min(99, Number(out.version) || 1));
           await fbPut(DRIVE_PATH, next);
           return send(res, 200, { ok: true, drive: driveStatus(next, true), folders: Array.isArray(out.folders) ? out.folders.slice(0, 4).map((f) => String(f).slice(0, 80)) : [] });
         } catch (e) {

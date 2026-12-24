@@ -178,6 +178,7 @@ function scriptCode(secret, rootId) {
 const SECRET = '${secret}';
 const ROOT_FOLDER_ID = '${rootId}';
 const SUBFOLDERS = { brother: 'Brother', sister: 'Sister' };
+const VERSION = 2; // 2: mendukung hapus otomatis
 
 function doPost(e) {
   try {
@@ -185,15 +186,18 @@ function doPost(e) {
     if (d.secret !== SECRET) return reply({ ok: false, error: 'unauthorized' });
     const root = DriveApp.getFolderById(ROOT_FOLDER_ID);
     if (d.ping) {
-      return reply({ ok: true, folders: [root.getName()].concat(Object.keys(SUBFOLDERS).map(function (k) { return sub(root, SUBFOLDERS[k]).getName(); })) });
+      return reply({ ok: true, version: VERSION, folders: [root.getName()].concat(Object.keys(SUBFOLDERS).map(function (k) { return sub(root, SUBFOLDERS[k]).getName(); })) });
+    }
+    // Data peserta dihapus koordinator → kartunya dipindah ke Sampah Drive
+    if (d.action === 'delete') {
+      const gone = String(d.remove || '').replace(/[^A-Za-z0-9-]/g, '');
+      if (!/^FTTI-\\d{4}-[A-Za-z0-9-]+$/.test(gone)) return reply({ ok: false, error: 'nomor kartu tidak valid' });
+      return reply({ ok: true, removed: trashCard(root, gone) });
     }
     const card = String(d.cardNo || '').replace(/[^A-Za-z0-9-]/g, '');
     if (!card) return reply({ ok: false, error: 'nomor kartu kosong' });
     // Versi lama kartu yang sama dibuang (juga bila jenis kelamin diganti)
-    Object.keys(SUBFOLDERS).forEach(function (k) {
-      const it = sub(root, SUBFOLDERS[k]).searchFiles("title contains '" + card + "' and trashed = false");
-      while (it.hasNext()) it.next().setTrashed(true);
-    });
+    trashCard(root, card);
     const folder = sub(root, SUBFOLDERS[d.folder] || SUBFOLDERS.brother);
     const blob = Utilities.newBlob(Utilities.base64Decode(d.data), d.mime || 'image/png', d.fileName || card + '.png');
     const file = folder.createFile(blob);
@@ -201,6 +205,19 @@ function doPost(e) {
   } catch (err) {
     return reply({ ok: false, error: String((err && err.message) || err) });
   }
+}
+
+function trashCard(root, card) {
+  let n = 0;
+  Object.keys(SUBFOLDERS).forEach(function (k) {
+    const it = sub(root, SUBFOLDERS[k]).searchFiles("title contains '" + card + "' and trashed = false");
+    while (it.hasNext()) {
+      const f = it.next();
+      // hanya file yang namanya berakhir dengan nomor kartu persis (bukan nomor lain yang mirip)
+      if (f.getName().indexOf(' - ' + card + '.png') === f.getName().length - card.length - 7) { f.setTrashed(true); n++; }
+    }
+  });
+  return n;
 }
 
 function sub(root, name) {
@@ -291,6 +308,7 @@ export function DrivePanel({ className }) {
                   <li>{L('Buka script.google.com dengan akun pemilik folder → Proyek baru → hapus isinya → tempel kode.', 'Open script.google.com with the folder owner’s account → New project → delete its content → paste the code.')}</li>
                   <li>{L('Deploy → Deployment baru → jenis Aplikasi web → Jalankan sebagai: Saya → Akses: Siapa saja → Deploy → izinkan akses Drive.', 'Deploy → New deployment → type Web app → Execute as: Me → Who has access: Anyone → Deploy → allow Drive access.')}</li>
                   <li>{L('Salin URL Aplikasi web (…/exec) ke kolom 3.', 'Copy the Web app URL (…/exec) into field 3.')}</li>
+                  <li>{L('Memperbarui kode yang sudah ada? Tempel kode baru → Simpan → Deploy → Kelola deployment → ikon pensil → Versi: Versi baru → Deploy. URL tetap sama.', 'Updating existing code? Paste the new code → Save → Deploy → Manage deployments → pencil icon → Version: New version → Deploy. The URL stays the same.')}</li>
                 </ol>
                 <div className="flex flex-wrap gap-2">
                   <Btn size="sm" variant="soft" icon={Copy} onClick={() => copyToClipboard(code).then(() => toast(L('Kode Apps Script disalin.', 'Apps Script code copied.')))}>
@@ -346,6 +364,14 @@ export function DrivePanel({ className }) {
             {cfg?.lastOkAt > 0 && !cfg?.lastError && (
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {L('Tes terakhir berhasil', 'Last successful test')} {relativeTime(cfg.lastOkAt)}
+              </p>
+            )}
+            {cfg?.on && cfg.scriptVersion < 2 && (
+              <p role="alert" className="rounded-2xl bg-amber-500/15 px-3 py-2 text-sm font-bold text-amber-800 dark:text-amber-200">
+                {L(
+                  'Kode Apps Script masih versi lama: hapus otomatis di Drive belum berfungsi. Salin kode terbaru (langkah 2), deploy sebagai versi baru (langkah 4), lalu klik Simpan & Tes.',
+                  'The Apps Script code is an old version: automatic deletion in Drive does not work yet. Copy the latest code (step 2), deploy it as a new version (step 4), then click Save & Test.'
+                )}
               </p>
             )}
             {cfg?.lastError && (
