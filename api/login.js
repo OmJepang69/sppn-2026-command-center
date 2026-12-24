@@ -10,6 +10,8 @@ import {
   recordLoginFailure,
   clearLoginFailures,
   issueToken,
+  normWa,
+  isValidWa,
   ROLE_IDS,
   ROLE_LABELS
 } from './_lib/core.js';
@@ -24,6 +26,11 @@ export default async function handler(req, res) {
     const pin = String(body.pin || '').slice(0, 64);
     if (!ROLE_IDS.includes(roleId)) return send(res, 400, { error: msg(req, 'Peran tidak dikenal.', 'Unknown role.') });
     if (name.length < 2) return send(res, 400, { error: msg(req, 'Nama minimal 2 huruf.', 'Name must be at least 2 letters.') });
+    // Peserta: nomor WhatsApp wajib — pemisah peserta yang namanya sama
+    const wa = roleId === 'peserta' ? normWa(body.wa) : '';
+    if (roleId === 'peserta' && !isValidWa(wa)) {
+      return send(res, 400, { error: msg(req, 'Tulis nomor WhatsApp yang aktif (contoh 0812 3456 7890).', 'Enter an active WhatsApp number (e.g. 0812 3456 7890).') });
+    }
 
     const ip = clientIp(req);
     // Dua pembacaan sekaligus agar login lebih cepat
@@ -46,8 +53,8 @@ export default async function handler(req, res) {
       return send(res, 401, { error: msg(req, `PIN ${ROLE_LABELS[roleId]} tidak sesuai.`, `Incorrect PIN for ${roleEn}.`) });
     }
     if (rate.hasRecord) await clearLoginFailures(ip, roleId);
-    const { token, payload } = issueToken({ roleId, name, version: Number(secure.versions?.[roleId]) || 1 });
-    return send(res, 200, { token, roleId, name, memberKey: payload.mk, exp: payload.exp });
+    const { token, payload } = issueToken({ roleId, name, wa, version: Number(secure.versions?.[roleId]) || 1 });
+    return send(res, 200, { token, roleId, name, memberKey: payload.mk, wa: payload.wa || '', exp: payload.exp });
   } catch (err) {
     return send(res, err.status || 500, { error: err.status ? errMsg(req, err) : msg(req, 'Server gagal memproses login.', 'The server could not process the sign-in.') });
   }

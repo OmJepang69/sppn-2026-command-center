@@ -2,6 +2,7 @@
 // Dimuat hanya saat bahasa English dipilih. Koordinator dapat menimpa per teks di Admin Studio → Bahasa / English.
 // Lirik kidung sengaja tidak diterjemahkan di sini.
 export default {
+ "Saya setuju data di atas, termasuk foto & tanda tangan, dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.": "I agree that the data above, including my photo & signature, may be sent to the FTTI SPPN 2026 committee/coordinators for record-keeping & shepherding purposes.",
  "Tanggal Mempersembahkan Diri": "Date of Consecration",
  "Tanda Tangan": "Signature",
  "Saya mempersembahkan diri untuk mengikuti FTTI selama 2 tahun untuk diperlengkapi bagi pembangunan tubuh Kristus": "I consecrate myself to attend the FTTI for 2 years to be equipped for the building up of the Body of Christ",
@@ -334,7 +335,7 @@ export default {
  "Pisau, cutter, atau benda tajam lain yang berbahaya.": "Knives, cutters, or other dangerous sharp objects.",
  "Pra-SPPN": "Pre-SPPN",
  "Pribadi": "Personal",
- "Prototipe • khusus SMA": "Prototype • senior high only",
+ "Khusus SMA": "Senior high only",
  "Pulang 26 Des: bus berangkat dari Hall 1 Bandung setelah makan siang (± 13.30 WIB)": "Return 26 Dec: the bus departs from Hall 1 Bandung after lunch (± 13.30 WIB)",
  "Rapikan barang bawaan agar siap menjelang hari terakhir.": "Tidy up your belongings so you are ready for the last day.",
  "Rapikan kamar, dilarang makan di dalam kamar, jaga ketenangan.": "Tidy your room, no eating inside the rooms, keep things quiet.",

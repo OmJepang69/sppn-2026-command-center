@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeShared, setIn, splitPath } from '../lib/normalize.js';
 import { readLocal, writeLocal, removeLocal, uid } from '../lib/utils.js';
-import { canEditSection, canEditCustomMenuState, memberKeyOf, isLimitedRole, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
+import { canEditSection, canEditCustomMenuState, memberKeyOf, isLimitedRole, normWa, isValidWa, ROLE_IDS, SECTION_KEYS } from '../../shared/permissions.js';
 import { validateInterest } from '../../shared/forms.js';
 import { DEFAULT_SHARED } from '../data/defaults.js';
 import { L, getLang } from '../lib/i18n.js';
@@ -209,18 +209,21 @@ export function useTeamStore({ notify }) {
   useEffect(() => {
     if (mode === 'detecting') return;
     const s = sessionRef.current;
-    if (s && s.mode !== mode) {
+    // Sesi tidak cocok mode, atau sesi peserta lama tanpa nomor WhatsApp → masuk ulang
+    if (s && (s.mode !== mode || (s.roleId === 'peserta' && !s.wa))) {
       setSession(null);
       removeLocal(LS_SESSION);
+      if (s.mode === mode) notifyRef.current?.(L('Panel peserta kini memakai nama + nomor WhatsApp agar peserta bernama sama tidak tertukar. Silakan masuk ulang.', 'The participant panel now uses name + WhatsApp number so participants with the same name are kept apart. Please sign in again.'));
       return;
     }
     if (mode === 'secure' && s?.token && navigator.onLine) {
       fetch('/api/session', { headers: { Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() }, cache: 'no-store' })
-        .then((res) => {
+        .then(async (res) => {
           if (res.status === 401) {
+            const j = await res.json().catch(() => ({}));
             setSession(null);
             removeLocal(LS_SESSION);
-            notifyRef.current?.(L('Sesi berakhir atau PIN peran diganti. Silakan login ulang.', 'Your session ended or the role PIN was changed. Please sign in again.'));
+            notifyRef.current?.(j.error || L('Sesi berakhir atau PIN peran diganti. Silakan login ulang.', 'Your session ended or the role PIN was changed. Please sign in again.'));
           }
         })
         .catch(() => {});
@@ -683,19 +686,21 @@ export function useTeamStore({ notify }) {
   }, [mode, serverInfo, localPins]);
 
   const login = useCallback(
-    async ({ roleId, name, pin }) => {
+    async ({ roleId, name, pin, wa }) => {
       const cleanName = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
       if (cleanName.length < 2) return { ok: false, error: L('Nama minimal 2 huruf.', 'Name must be at least 2 letters.') };
+      const waNorm = roleId === 'peserta' ? normWa(wa) : '';
+      if (roleId === 'peserta' && !isValidWa(waNorm)) return { ok: false, error: L('Tulis nomor WhatsApp yang aktif (contoh 0812 3456 7890).', 'Enter an active WhatsApp number (e.g. 0812 3456 7890).') };
       if (mode === 'secure') {
         try {
           const res = await fetch('/api/login', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Lang': getLang() },
-            body: JSON.stringify({ roleId, name: cleanName, pin })
+            body: JSON.stringify({ roleId, name: cleanName, pin, wa: waNorm || undefined })
           });
           const body = await res.json().catch(() => ({}));
           if (!res.ok) return { ok: false, error: body.error || L('Login gagal.', 'Sign-in failed.') };
-          setSession({ mode: 'secure', roleId: body.roleId, name: body.name, memberKey: body.memberKey, token: body.token, exp: body.exp });
+          setSession({ mode: 'secure', roleId: body.roleId, name: body.name, memberKey: body.memberKey, wa: body.wa || '', token: body.token, exp: body.exp });
           return { ok: true };
         } catch {
           return { ok: false, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
@@ -706,7 +711,8 @@ export function useTeamStore({ notify }) {
         const rec = pins[roleId];
         if (!rec || rec.mode === 'locked') return { ok: false, error: L('Peran ini belum diaktifkan Koordinator.', 'The Coordinator has not activated this role yet.') };
         if (rec.mode === 'pin' && (await sha256(String(pin || ''))) !== rec.hash) return { ok: false, error: L('PIN tidak sesuai.', 'Incorrect PIN.') };
-        setSession({ mode: 'local', roleId, name: cleanName, memberKey: memberKeyOf(roleId, cleanName) });
+        const tag = waNorm ? (await sha256(`wa:${waNorm}`)).slice(0, 8) : '';
+        setSession({ mode: 'local', roleId, name: cleanName, wa: waNorm, memberKey: memberKeyOf(roleId, cleanName, tag) });
         return { ok: true };
       }
       return { ok: false, error: L('Aplikasi masih memeriksa server, coba lagi sebentar.', 'The app is still checking the server, try again in a moment.') };
@@ -735,12 +741,12 @@ export function useTeamStore({ notify }) {
 
   // ---------- Minat Persembahan Diri (FTTI) — data pribadi, tidak masuk node publik ----------
   const interestApi = useCallback(
-    async (method, body, form) => {
+    async (method, body, form, query = '') => {
       const s = sessionRef.current;
       if (!s) return { ok: false, error: L('Silakan login terlebih dahulu.', 'Please sign in first.') };
       if (mode === 'secure') {
         try {
-          const res = await fetch('/api/interest', {
+          const res = await fetch(`/api/interest${query}`, {
             method,
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.token}`, 'X-Lang': getLang() },
@@ -756,8 +762,12 @@ export function useTeamStore({ notify }) {
           return { ok: false, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
         }
       }
-      // Mode lokal: disimpan di perangkat (untuk uji coba)
+      // Mode lokal: disimpan di perangkat (untuk uji coba) — tanpa media & Drive
       const all = readLocal(LS_INTEREST, {});
+      if (query.includes('mine')) return { ok: true, item: null };
+      if (query.includes('media')) return { ok: true, media: {} };
+      if (query.includes('drive') || body?.action === 'drive') return { ok: true, drive: { configured: false, on: false } };
+      if (body?.action === 'card' || body?.action === 'media') return { ok: true, skipped: true };
       if (method === 'GET') {
         if (s.roleId !== 'koordinator') return { ok: false, error: L('Hanya Koordinator.', 'Coordinator only.') };
         return { ok: true, items: Object.values(all).sort((a, b) => (b.at || 0) - (a.at || 0)) };
@@ -835,7 +845,13 @@ export function useTeamStore({ notify }) {
   const setBusCheck = useCallback((leg, id, value) => busApi('POST', { body: { action: 'check', leg, id, value: Boolean(value) } }), [busApi]);
   const resetBusChecks = useCallback((leg) => busApi('POST', { body: { action: 'reset', leg } }), [busApi]);
   const sendBusGroup = useCallback((group) => busApi('POST', { body: { action: 'group', group: group || '' } }), [busApi]);
-  const submitInterest = useCallback((data, id, form) => interestApi('POST', { id: id || undefined, data }, form), [interestApi]);
+  const submitInterest = useCallback((data, id, form, media) => interestApi('POST', { id: id || undefined, data, media }, form), [interestApi]);
+  const submitMedia = useCallback((id, media) => interestApi('POST', { action: 'media', id, media }), [interestApi]);
+  const fetchMyInterest = useCallback(() => interestApi('GET', null, null, '?mine=1'), [interestApi]);
+  const fetchInterestMedia = useCallback((id) => interestApi('GET', null, null, `?media=${encodeURIComponent(id)}`), [interestApi]);
+  const uploadInterestCard = useCallback((id, png) => interestApi('POST', { action: 'card', id, png }), [interestApi]);
+  const getDriveConfig = useCallback(() => interestApi('GET', null, null, '?drive=1'), [interestApi]);
+  const saveDriveConfig = useCallback((cfg) => interestApi('POST', { action: 'drive', ...cfg }), [interestApi]);
   const listInterest = useCallback(() => interestApi('GET'), [interestApi]);
   const deleteInterest = useCallback((id) => interestApi('POST', { action: 'delete', id }), [interestApi]);
 
@@ -986,6 +1002,12 @@ export function useTeamStore({ notify }) {
     clearActivity,
     removeMember,
     submitInterest,
+    fetchMyInterest,
+    submitMedia,
+    fetchInterestMedia,
+    uploadInterestCard,
+    getDriveConfig,
+    saveDriveConfig,
     fetchBus,
     fetchBusRoster,
     setBusCheck,

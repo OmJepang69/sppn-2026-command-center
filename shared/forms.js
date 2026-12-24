@@ -58,13 +58,13 @@ export const DEFAULT_INTEREST_FORM = {
   co: {
     enabled: true,
     title: 'Grup Consecrated Ones',
-    badge: 'Prototipe • khusus SMA',
+    badge: 'Khusus SMA',
     text: 'Saya ingin bergabung dengan grup Consecrated Ones untuk persekutuan & persiapan menuju pelatihan.',
     eligible: ['sma']
   },
   questions: [],
   consentText:
-    'Saya setuju data di atas (tanpa foto) dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.',
+    'Saya setuju data di atas, termasuk foto & tanda tangan, dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.',
   cardTitle: 'KARTU MINAT',
   cardSubtitle: 'FULL-TIME TRAINING INDONESIA',
   cardVerse: 'Ia yang memanggil kamu adalah setia, Ia juga akan menggenapinya.',
@@ -83,6 +83,8 @@ const LEGACY_DEFAULTS = {
     wa: ['Nomor WhatsApp']
   },
   cardTitle: ['KARTU MINAT PERSEMBAHAN'],
+  coBadge: ['Prototipe • khusus SMA'],
+  consentText: ['Saya setuju data di atas (tanpa foto) dikirim kepada panitia/koordinator FTTI SPPN 2026 untuk keperluan pendataan & penggembalaan.'],
   cardSubtitle: ['Pelatihan Sepenuh Waktu Indonesia']
 };
 const modern = (v, old) => (typeof v === 'string' && (old || []).includes(v.trim()) ? '' : v);
@@ -141,13 +143,13 @@ export function normInterestForm(raw) {
     co: {
       enabled: co.enabled === undefined ? D.co.enabled : co.enabled === true,
       title: s(co.title, 60, D.co.title),
-      badge: s(co.badge, 40, ''),
+      badge: (LEGACY_DEFAULTS.coBadge.includes(String(co.badge || '').trim()) ? D.co.badge : s(co.badge, 40, '')),
       text: s(co.text, 300, D.co.text),
       // Firebase menghapus [] → objek co tersimpan tanpa eligible = tidak ada
       eligible: (d.co === undefined ? D.co.eligible : arr(co.eligible)).map((x) => String(x)).filter((x) => optIds.has(x))
     },
     questions,
-    consentText: s(d.consentText, 400, D.consentText),
+    consentText: s(modern(d.consentText, LEGACY_DEFAULTS.consentText), 400, D.consentText),
     cardTitle: s(modern(d.cardTitle, LEGACY_DEFAULTS.cardTitle), 40, D.cardTitle),
     cardSubtitle: s(modern(d.cardSubtitle, LEGACY_DEFAULTS.cardSubtitle), 60, D.cardSubtitle),
     cardVerse: s(d.cardVerse, 160, D.cardVerse),
@@ -312,3 +314,17 @@ export function answerColumns(form, items) {
   }
   return cols;
 }
+
+// Nama berkas kartu yang sistematis (Drive & ZIP): "Nama Lengkap - Lokalitas - FTTI-2026-XXXXX.png"
+export function cardFileName(item) {
+  const clean = (s) =>
+    String(s || '')
+      .replace(/[\\/:*?"<>|#%\u0000-\u001f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60);
+  return [clean(item?.name) || 'Tanpa Nama', clean(item?.local), item?.cardNo].filter(Boolean).join(' - ') + '.png';
+}
+// Subfolder Drive menurut jenis kelamin
+export const cardFolder = (item) => (item?.gender === 'saudari' ? 'sister' : 'brother');
+export const CARD_FOLDER_NAMES = { brother: 'Brother', sister: 'Sister' };

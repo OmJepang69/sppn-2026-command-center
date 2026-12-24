@@ -9,7 +9,7 @@
 // Wajib login. Kolom nomor telepon di spreadsheet TIDAK pernah dibaca/dikirim.
 // Absensi & pilihan disimpan di node PRIVAT (tidak dapat dibaca klien).
 import crypto from 'node:crypto';
-import { allowMethods, send, requireSession, readJsonBody, fbGet, fbPatch, fbPut, STATE_PATH, PRIVATE_PATH, clientIp, canBusCheck, anonKey } from './_lib/core.js';
+import { allowMethods, send, requireSession, readJsonBody, fbGet, fbPatch, fbPut, STATE_PATH, PRIVATE_PATH, clientIp, canBusCheck, anonKey, memberKeyOf } from './_lib/core.js';
 import { msg, errMsg } from './_lib/i18n.js';
 import { DEFAULT_BUS_SHEETS, sheetCsvUrl, parseCsv, parsePesertaSheet, parseRekapSheet, searchPeserta } from '../shared/bus.js';
 
@@ -157,7 +157,13 @@ export default async function handler(req, res) {
             if (total >= MAX_GROUP_ENTRIES) return send(res, 200, { ok: true, skipped: true });
           }
         }
-        await fbPatch(GROUP_PATH, { [key]: g ? { g, at: Date.now() } : null });
+        const patch = { [key]: g ? { g, at: Date.now() } : null };
+        // Pilihan dari sesi lama (kunci tanpa nomor WA) diganti agar tidak terhitung dua kali
+        if (session.r === 'peserta' && session.w) {
+          const legacy = anonKey(`busgroup:${memberKeyOf('peserta', session.n)}`);
+          if (legacy !== key) patch[legacy] = null;
+        }
+        await fbPatch(GROUP_PATH, patch);
         return send(res, 200, { ok: true });
       }
 

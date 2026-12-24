@@ -1,6 +1,6 @@
 // Admin Studio → Minat FTTI: poster QR untuk dipindai peserta, rekap data minat, ekspor CSV.
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { QrCode, Copy, RefreshCw, Trash2, FileSpreadsheet, Search, Users, GraduationCap, HeartHandshake, Loader2, Printer, Settings2, ClipboardList } from 'lucide-react';
+import { QrCode, Copy, RefreshCw, Trash2, FileSpreadsheet, Search, Users, GraduationCap, HeartHandshake, Loader2, Printer, Settings2, ClipboardList, IdCard, FolderDown, CloudUpload, Camera } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import { useApp } from '../context.js';
 import { Glass, Btn, IconBtn, CardHeader, Pill, TextInput, EmptyState, Inset, Modal, Segmented } from '../components/ui.jsx';
@@ -8,6 +8,7 @@ import { answerColumns } from '../../shared/forms.js';
 import { L, tr, locale } from '../lib/i18n.js';
 
 const InterestFormEditor = lazy(() => import('./InterestFormEditor.jsx'));
+import { CardViewer, DrivePanel, DriveBadge, useBulkCards } from './InterestCards.jsx';
 
 const QR_TARGETS = {
   ftti: {
@@ -140,6 +141,9 @@ function InterestRecap() {
   const [loading, setLoading] = useState(false);
   const [q, setQ] = useState('');
   const [toDelete, setToDelete] = useState(null);
+  const [viewing, setViewing] = useState(null);
+  const [driveOn, setDriveOn] = useState(false);
+  const bulk = useBulkCards(items, form, setItems);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -147,6 +151,7 @@ function InterestRecap() {
     setLoading(false);
     if (!res?.ok) return toast(res?.error || L('Gagal memuat data minat.', 'Failed to load interest data.'));
     setItems(res.items || []);
+    setDriveOn(Boolean(res.drive?.on));
   }, [store, toast]);
 
   useEffect(() => {
@@ -191,6 +196,8 @@ function InterestRecap() {
       tr(lb.regYear),
       tr(lb.pledgeDate),
       L('Pernyataan Ditandatangani', 'Statement Signed'),
+      L('Ada Foto', 'Has Photo'),
+      L('Berkas Drive', 'Drive File'),
       tr(form.co.title),
       ...extra.map((c) => tr(c.label)),
       L('Diisi Oleh', 'Filled in by'),
@@ -215,6 +222,8 @@ function InterestRecap() {
       x.regYear,
       x.at ? new Date(x.at + 7 * 3600_000).toISOString().slice(0, 10) : '',
       x.pledge ? L('Ya', 'Yes') : L('Tidak', 'No'),
+      x.hasPhoto ? L('Ya', 'Yes') : L('Tidak', 'No'),
+      x.drive?.ok ? `${x.drive.folder === 'sister' ? 'Sister' : 'Brother'}/${x.drive.name || ''}` : '',
       x.joinCO ? L('Ya', 'Yes') : L('Tidak', 'No'),
       ...extra.map((c) => (x.answers?.[c.id] === true ? L('Ya', 'Yes') : x.answers?.[c.id] ?? '')),
       x.by,
@@ -281,7 +290,7 @@ function InterestRecap() {
           icon={HeartHandshake}
           gradient="from-amber-400 to-orange-600"
           title={L('Rekap Data Minat', 'Interest data summary')}
-          subtitle={L('Data privat — hanya Koordinator yang dapat membaca. Foto tidak tersimpan di server.', 'Private data — only the Coordinator can read it. Photos are not stored on the server.')}
+          subtitle={L('Data privat — hanya Koordinator yang dapat membaca, termasuk foto & tanda tangan.', 'Private data — only the Coordinator can read it, including photos & signatures.')}
           right={
             <div className="flex gap-1.5">
               <IconBtn icon={loading ? Loader2 : RefreshCw} label={L('Muat ulang', 'Reload')} onClick={load} />
@@ -291,6 +300,21 @@ function InterestRecap() {
             </div>
           }
         />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Btn size="sm" variant="soft" icon={bulk.progress ? Loader2 : FolderDown} disabled={!list.length || Boolean(bulk.progress)} onClick={() => bulk.downloadAll(list)}>
+            {L(`Unduh ${list.length} Kartu (ZIP)`, `Download ${list.length} Cards (ZIP)`)}
+          </Btn>
+          {driveOn && (
+            <Btn size="sm" variant="sky" icon={bulk.progress ? Loader2 : CloudUpload} disabled={!items?.length || Boolean(bulk.progress)} onClick={() => bulk.sendAll((items || []).filter((x) => !x.drive?.ok))}>
+              {L(`Kirim ke Drive (${(items || []).filter((x) => !x.drive?.ok).length} belum)`, `Send to Drive (${(items || []).filter((x) => !x.drive?.ok).length} pending)`)}
+            </Btn>
+          )}
+          {bulk.progress && (
+            <span className="self-center text-sm font-bold text-slate-600 dark:text-slate-300">
+              {bulk.progress.label} {bulk.progress.done}/{bulk.progress.total}…
+            </span>
+          )}
+        </div>
         <div className="mt-4 grid grid-cols-3 gap-2.5">
           {[
             [Users, L('Total Minat', 'Total interest'), stats.total],
@@ -319,6 +343,12 @@ function InterestRecap() {
                   <Pill className="bg-slate-500/10 text-slate-600 dark:text-slate-300">{x.gender === 'saudari' ? L('Saudari', 'Sister') : L('Saudara', 'Brother')}</Pill>
                   {x.joinCO && <Pill className="bg-orange-500/15 text-orange-700 dark:text-orange-300">{tr(form.co.title)}</Pill>}
                   {x.pledge && <Pill className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">{L('Ditandatangani', 'Signed')}</Pill>}
+                  {x.hasPhoto && (
+                    <Pill className="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                      <Camera className="h-3 w-3" /> {L('Foto', 'Photo')}
+                    </Pill>
+                  )}
+                  <DriveBadge drive={x.drive} />
                 </div>
                 <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                   {L('Lokal', 'Locality')} {x.local}
@@ -351,11 +381,24 @@ function InterestRecap() {
                   {x.wa ? ` • WA ${x.wa}` : ''} • {relativeTime(x.updatedAt || x.at)}
                 </div>
               </div>
-              <IconBtn icon={Trash2} label={L(`Hapus data ${x.name}`, `Delete data of ${x.name}`)} tone="danger" className="h-9 w-9 shrink-0" onClick={() => setToDelete(x)} />
+              <div className="flex shrink-0 flex-col gap-1.5">
+                <IconBtn icon={IdCard} label={L(`Lihat kartu ${x.name}`, `View card of ${x.name}`)} className="h-9 w-9" onClick={() => setViewing(x)} />
+                <IconBtn icon={Trash2} label={L(`Hapus data ${x.name}`, `Delete data of ${x.name}`)} tone="danger" className="h-9 w-9" onClick={() => setToDelete(x)} />
+              </div>
             </Inset>
           ))}
         </div>
       </Glass>
+
+      <DrivePanel className="xl:col-span-12" />
+
+      <CardViewer
+        item={viewing}
+        form={form}
+        driveOn={driveOn}
+        onClose={() => setViewing(null)}
+        onDriveDone={(id, drive) => setItems((all) => (all || []).map((x) => (x.id === id ? { ...x, drive } : x)))}
+      />
 
       <Modal
         open={Boolean(toDelete)}

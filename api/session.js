@@ -8,7 +8,7 @@ export default async function handler(req, res) {
     const ctx = await requireSession(req, res);
     if (!ctx) return;
     const { session } = ctx;
-    return send(res, 200, { ok: true, roleId: session.r, name: session.n, memberKey: session.mk, exp: session.exp });
+    return send(res, 200, { ok: true, roleId: session.r, name: session.n, memberKey: session.mk, wa: session.wa || '', exp: session.exp });
   } catch (err) {
     return send(res, err.status || 500, { error: err.status ? errMsg(req, err) : msg(req, 'Server gagal memeriksa sesi.', 'The server could not check the session.') });
   }

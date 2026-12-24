@@ -17,6 +17,8 @@ import {
   canEditSection,
   canEditCustomMenuState,
   memberKeyOf,
+  normWa,
+  isValidWa,
   isSafeUrl,
   isSafeKey,
   isLimitedRole,
@@ -350,11 +352,18 @@ export function checkPin(secure, roleId, pin) {
 // Token sesi
 // ---------------------------------------------------------------------------
 
-export function issueToken({ roleId, name, version }) {
+// Tag pendek dari nomor WhatsApp (HMAC, tidak bisa dibalik) — pemisah peserta bernama sama
+export function waTag(wa) {
+  return anonKey(`wa:${wa}`, 8);
+}
+
+export function issueToken({ roleId, name, version, wa = '' }) {
+  const tag = roleId === 'peserta' && wa ? waTag(wa) : '';
   const payload = {
     r: roleId,
     n: name,
-    mk: memberKeyOf(roleId, name),
+    mk: memberKeyOf(roleId, name, tag),
+    ...(tag ? { w: tag, wa } : {}),
     v: version,
     iat: Date.now(),
     exp: Date.now() + SESSION_TTL_MS
@@ -395,6 +404,13 @@ export async function requireSession(req, res) {
   const mode = secure.pins?.[payload.r]?.mode;
   if (payload.v !== currentVersion || mode === 'locked') {
     send(res, 401, { error: msg(req, 'PIN peran telah diganti Koordinator. Silakan login ulang.', 'The Coordinator has changed the PIN for your role. Please sign in again.') });
+    return null;
+  }
+  // Sesi peserta lama (sebelum ada nomor WhatsApp) diminta masuk ulang
+  if (payload.r === 'peserta' && !payload.w) {
+    send(res, 401, {
+      error: msg(req, 'Panel peserta kini memakai nama + nomor WhatsApp agar peserta bernama sama tidak tertukar. Silakan masuk ulang.', 'The participant panel now uses name + WhatsApp number so participants with the same name are kept apart. Please sign in again.')
+    });
     return null;
   }
   const revokedAt = Number(secure.revoked?.[payload.mk]) || 0;
@@ -462,7 +478,10 @@ export {
   canEditSection,
   canEditCustomMenuState,
   memberKeyOf,
+  normWa,
+  isValidWa,
   isSafeKey,
   isLimitedRole,
-  canBusCheck
+  canBusCheck,
+  SECURE_PATH
 };

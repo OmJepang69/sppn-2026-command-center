@@ -6,6 +6,7 @@ import { TEAM_ROLES } from '../data/defaults.js';
 import { cx, readLocal, writeLocal } from '../lib/utils.js';
 import { BusGroupChoice, BUS_QUESTION, BUS_QUESTION_EN } from '../components/BusFinder.jsx';
 import { L, tr } from '../lib/i18n.js';
+import { normWa, isValidWa } from '../../shared/permissions.js';
 import LangToggle from '../components/LangToggle.jsx';
 
 export const LS_ENTRY = 'sppn_v3_entry';
@@ -61,6 +62,7 @@ function ModePill({ store }) {
 function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
   const [fromQr] = useState(() => /^#\/?ftti/.test(window.location.hash || ''));
   const [name, setName] = useState(personal?.profile?.name || '');
+  const [wa, setWa] = useState(personal?.profile?.wa ? `0${String(personal.profile.wa).slice(2)}` : '');
   const [bus, setBus] = useState(personal?.busGroup || '');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
@@ -72,14 +74,16 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
     e.preventDefault();
     setError('');
     if (name.trim().length < 2) return setError(L('Tulis nama lengkap Anda (minimal 2 huruf).', 'Write your full name (at least 2 letters).'));
+    if (!isValidWa(normWa(wa))) return setError(L('Tulis nomor WhatsApp yang aktif (contoh 0812 3456 7890).', 'Enter an active WhatsApp number (e.g. 0812 3456 7890).'));
     if (!bus) return setError(L('Pilih apakah Anda ikut bus rombongan dari Jakarta (berangkat dan/atau pulang).', 'Choose whether you are taking the group bus from Jakarta (departure and/or return).'));
     setBusy(true);
-    const res = await store.login({ roleId: 'peserta', name, pin });
+    const res = await store.login({ roleId: 'peserta', name, pin, wa });
     setBusy(false);
     if (!res.ok) return setError(res.error);
     setPin('');
     writeLocal(LS_ENTRY, 'peserta');
     update?.('busGroup', bus);
+    update?.('profile.wa', normWa(wa));
     if (!personal?.profile?.name) update?.('profile.name', name.trim().slice(0, 60));
   };
 
@@ -108,10 +112,10 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
             <div className="rounded-2xl border border-orange-400/40 bg-gradient-to-r from-amber-400/15 to-orange-500/10 px-4 py-3 text-[15px] leading-relaxed text-slate-800 dark:text-amber-100">
               {L(
                 <>
-                  <b>Formulir Minat FTTI.</b> Isi nama & pilihan bus, lalu masuk — Anda langsung diarahkan ke formulir dan e-card.
+                  <b>Formulir Minat FTTI.</b> Isi nama, nomor WhatsApp & pilihan bus, lalu masuk — Anda langsung diarahkan ke formulir dan e-card.
                 </>,
                 <>
-                  <b>FTTI Interest form.</b> Fill in your name & bus choice, then sign in — you will go straight to the form and e-card.
+                  <b>FTTI Interest form.</b> Fill in your name, WhatsApp number & bus choice, then sign in — you will go straight to the form and e-card.
                 </>
               )}
             </div>
@@ -119,12 +123,18 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
           <Field label={L('1. Nama Lengkap', '1. Full Name')}>
             <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder={L('mis. Sdra. Yohanes Wijaya', 'e.g. Sdra. Yohanes Wijaya')} minLength={2} />
           </Field>
+          <Field label={L('2. Nomor WhatsApp', '2. WhatsApp Number')}>
+            <TextInput type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={wa} onChange={(e) => { setWa(e.target.value); setError(''); }} placeholder="0812 3456 7890" />
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {L('Membedakan Anda dari peserta lain yang namanya sama. Masuk lagi dengan nama & nomor yang sama agar data Anda tetap tersambung. Nomor tidak ditampilkan ke peserta lain.', 'Keeps you apart from other participants with the same name. Sign in again with the same name & number to keep your data connected. Your number is never shown to other participants.')}
+            </p>
+          </Field>
           <div>
-            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">2. {L(BUS_QUESTION, BUS_QUESTION_EN)}</div>
+            <div className="mb-2 text-sm font-bold text-slate-600 dark:text-slate-300">3. {L(BUS_QUESTION, BUS_QUESTION_EN)}</div>
             <BusGroupChoice value={bus} onChange={(v) => { setBus(v); setError(''); }} />
           </div>
           {needsPin && (
-            <Field label={L('3. Kode Masuk Peserta', '3. Participant Access Code')}>
+            <Field label={L('4. Kode Masuk Peserta', '4. Participant Access Code')}>
               <TextInput type="password" autoComplete="current-password" value={pin} onChange={(e) => { setPin(e.target.value); setError(''); }} placeholder={L('Kode dari panitia', 'Code from the committee')} />
             </Field>
           )}

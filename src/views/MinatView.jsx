@@ -1,7 +1,8 @@
 // MINAT FTTI — formulir minat persembahan diri (Pelatihan Sepenuh Waktu Indonesia)
-// + e-card "Kartu Minat" yang dapat diunduh. Status: PROTOTIPE.
-// Data teks dikirim ke node PRIVAT (hanya Koordinator yang dapat membaca rekap);
-// FOTO tidak pernah meninggalkan perangkat — dipakai hanya untuk menggambar e-card.
+// + e-card "Kartu Minat" yang dapat diunduh.
+// Data, foto & tanda tangan dikirim ke node PRIVAT (hanya Koordinator yang dapat membacanya);
+// salinan foto & tanda tangan juga disimpan di perangkat untuk menggambar e-card.
+// Bila sambungan Google Drive panitia aktif, e-card (PNG) ikut dikirim ke Drive.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { HeartHandshake, Camera, Download, Share2, Pencil, Loader2, ShieldCheck, Sparkles, ImagePlus, Trash2, ArrowLeft, Info, PenLine, Upload, Eraser } from 'lucide-react';
 import { useApp } from '../context.js';
@@ -78,7 +79,7 @@ export default function MinatView() {
       entryYear: it?.entryYear ? String(it.entryYear) : '',
       trainingYear: String(Math.max(Number(it?.trainingYear) || 0, firstYear) || year + 1),
       intake: it?.intake || '',
-      wa: it?.wa ? String(it.wa).replace(/^62/, '0') : '',
+      wa: it?.wa ? String(it.wa).replace(/^62/, '0') : store.session?.wa ? String(store.session.wa).replace(/^62/, '0') : '',
       joinCO: Boolean(it?.joinCO),
       answers: it?.answers && typeof it.answers === 'object' ? { ...it.answers } : {},
       consent: false
@@ -96,6 +97,45 @@ export default function MinatView() {
       ? L(`${tr(lb.wa)} (wajib${joinCO && cfg.waMode !== 'required' ? ' untuk grup' : ''})`, `${tr(lb.wa)} (required${joinCO && cfg.waMode !== 'required' ? ' for the group' : ''})`)
       : L(`${tr(lb.wa)} (opsional)`, `${tr(lb.wa)} (optional)`);
 
+  // E-card dikirim ke Google Drive panitia di latar belakang (bila diaktifkan koordinator)
+  const sendToDrive = async (item, ph, sg) => {
+    try {
+      const c = document.createElement('canvas');
+      await renderEcard(c, { item, photo: ph, signature: sg, form: cfg });
+      await store.uploadInterestCard(item.id, c.toDataURL('image/png'));
+    } catch {
+      /* gagal kirim: koordinator dapat mengirim ulang dari Rekap Minat */
+    }
+  };
+
+  // Foto/tanda tangan diganti dari panel e-card → simpan ke server tanpa mengisi ulang formulir
+  const syncMedia = async (media, ph, sg) => {
+    if (!saved?.id) return;
+    const res = await store.submitMedia(saved.id, media);
+    if (!res?.ok) return toast(res?.error || L('Foto belum tersimpan di server. Coba lagi.', 'The photo was not saved on the server. Try again.'));
+    update('interest', { id: res.item.id, item: res.item });
+    if (res.drive) sendToDrive(res.item, ph, sg);
+  };
+
+  // Perangkat baru / setelah masuk ulang: pulihkan data, foto & tanda tangan milik sendiri
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || saved?.item || !store.session) return;
+    restored.current = true;
+    store.fetchMyInterest().then((res) => {
+      if (!res?.ok || !res.item) return;
+      update('interest', { id: res.item.id, item: res.item });
+      if (res.media?.photo && !readLocal(LS_PHOTO, '')) {
+        setPhoto(res.media.photo);
+        writeLocal(LS_PHOTO, res.media.photo);
+      }
+      if (res.media?.signature && !readLocal(LS_SIGN, '')) setSignature(res.media.signature);
+      setEditing(false);
+      toast(L('Data Kartu Minat Anda dipulihkan.', 'Your Interest Card data was restored.'));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.session]);
+
   const onPhoto = async (file) => {
     if (!file) return;
     setPhotoBusy(true);
@@ -104,6 +144,7 @@ export default function MinatView() {
       const data = await prepareFormalPhoto(file);
       setPhoto(data);
       if (!writeLocal(LS_PHOTO, data)) toast(L('Foto dipakai, tetapi memori perangkat penuh sehingga tidak tersimpan permanen.', 'Photo used, but device storage is full so it is not saved permanently.'));
+      if (saved?.id && !editing) await syncMedia({ photo: data }, data, signature);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -151,10 +192,11 @@ export default function MinatView() {
       return setErr(ex.field === 'consent' ? L('Centang persetujuan pengiriman data terlebih dahulu.', 'Please tick the data consent box first.') : L(ex.message, ex.en));
     }
     setBusy(true);
-    const res = await store.submitInterest(payload, saved?.id, cfg);
+    const res = await store.submitInterest(payload, saved?.id, cfg, { photo: photo || null, signature: signature || null });
     setBusy(false);
     if (!res?.ok) return setErr(res?.error || L('Gagal mengirim data. Coba lagi.', 'Failed to send data. Please try again.'));
     update('interest', { id: res.item.id, item: res.item });
+    if (res.drive) sendToDrive(res.item, photo, signature);
     if (!personal.profile.name) update('profile.name', res.item.name);
     setForm((f) => ({ ...f, consent: false }));
     setEditing(false);
@@ -177,7 +219,6 @@ export default function MinatView() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Pill className="bg-amber-500/15 text-amber-700 dark:text-amber-300">{L('Prototipe', 'Prototype')}</Pill>
           {!isPeserta && (
             <Btn size="sm" variant="ghost" icon={ArrowLeft} onClick={() => go('ftti')}>
               {L('Kembali ke Tim FTTI', 'Back to FTTI Teams')}
@@ -190,6 +231,7 @@ export default function MinatView() {
         <EcardPanel item={saved.item} form={cfg} photo={photo} signature={signature} canEdit={!closed} onEdit={() => setEditing(true)} onPickPhoto={() => fileRef.current?.click()} photoBusy={photoBusy} onRemovePhoto={() => {
           setPhoto('');
           removeLocal(LS_PHOTO);
+          syncMedia({ photo: null }, '', signature);
         }} />
       ) : closed ? (
         <Glass className="flex items-start gap-3 p-6">
@@ -311,7 +353,7 @@ export default function MinatView() {
               <p className="text-center text-[13px] font-extrabold uppercase leading-snug tracking-wide text-slate-800 dark:text-slate-100">{tr(cfg.cardPledge)}</p>
               <SignaturePad label={L(`${tr(lb.signature)} (opsional)`, `${tr(lb.signature)} (optional)`)} value={signature} onChange={setSignature} onError={setErr} />
               <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                {L('Tanda tangan hanya disimpan di perangkat ini untuk e-card. Panitia hanya menerima keterangan bahwa pernyataan sudah ditandatangani.', 'The signature is only stored on this device for the e-card. The committee only receives a note that the statement was signed.')}
+                {L('Tanda tangan dikirim bersama data ke panitia (hanya koordinator) dan tampil di e-card.', 'The signature is sent with your data to the committee (coordinator only) and appears on the e-card.')}
               </p>
             </Inset>
             {coEligible && (
@@ -332,7 +374,7 @@ export default function MinatView() {
 
           <div className="space-y-5 lg:col-span-5">
             <Glass className="p-5 sm:p-6">
-              <CardHeader icon={Camera} gradient="from-sky-400 to-indigo-600" title={L('Foto Formal', 'Formal Photo')} subtitle={L('Untuk e-card — tetap di perangkat ini, tidak dikirim.', 'For the e-card — stays on this device, never sent.')} />
+              <CardHeader icon={Camera} gradient="from-sky-400 to-indigo-600" title={L('Foto Formal', 'Formal Photo')} subtitle={L('Untuk e-card — dikirim bersama data ke panitia (hanya koordinator).', 'For the e-card — sent with your data to the committee (coordinator only).')} />
               <div className="mt-4 flex items-center gap-4">
                 <div className="flex h-36 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-slate-300 bg-slate-100 dark:border-white/15 dark:bg-white/5" style={{ width: '6.75rem' }}>
                   {photo ? <img src={photo} alt={L('Pratinjau foto formal', 'Formal photo preview')} className="h-full w-full object-cover" /> : <ImagePlus className="h-8 w-8 text-slate-400" />}
@@ -672,7 +714,7 @@ function EcardPanel({ item, form, photo, signature, canEdit, onEdit, onPickPhoto
             )}
             {photo && (
               <Btn variant="ghost" size="sm" icon={Trash2} className="col-span-2" onClick={onRemovePhoto}>
-                {L('Hapus foto dari perangkat', 'Delete photo from this device')}
+                {L('Hapus foto', 'Delete photo')}
               </Btn>
             )}
           </div>
@@ -681,10 +723,9 @@ function EcardPanel({ item, form, photo, signature, canEdit, onEdit, onPickPhoto
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
           <span>
             {L(
-              'Foto hanya tersimpan di perangkat ini. Bila berganti HP atau menghapus data browser, unggah ulang foto lalu unduh kembali e-card Anda. Fitur ini masih ',
-              'The photo is only stored on this device. If you change phones or clear browser data, upload the photo again and re-download your e-card. This feature is still a '
+              'Data, foto & tanda tangan tersimpan di penyimpanan privat panitia (hanya koordinator). Bila berganti HP, masuk dengan nama & nomor WhatsApp yang sama — Kartu Minat Anda dipulihkan otomatis.',
+              'Your data, photo & signature are kept in the committee’s private storage (coordinator only). If you change phones, sign in with the same name & WhatsApp number — your Interest Card is restored automatically.'
             )}
-            <b>{L('prototipe', 'prototype')}</b>.
           </span>
         </Inset>
       </div>
