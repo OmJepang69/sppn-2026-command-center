@@ -181,6 +181,17 @@ function InterestRecap() {
     return (items || []).filter((x) => !s || [x.name, x.local, x.cardNo, x.wa, x.efataId, x.school, x.hall].some((t) => String(t || '').toLowerCase().includes(s)));
   }, [items, q]);
 
+  // Nomor WA yang sama di lebih dari satu kartu (mis. nama ditulis berbeda) → koordinator memeriksa
+  const dupWa = useMemo(() => {
+    const seen = {};
+    for (const x of items || []) {
+      const w = String(x.owa || x.wa || '').replace(/\D/g, '').replace(/^0/, '62');
+      if (w.length >= 9) seen[w] = (seen[w] || 0) + 1;
+    }
+    return new Set(Object.keys(seen).filter((w) => seen[w] > 1));
+  }, [items]);
+  const isDup = (x) => dupWa.has(String(x.owa || x.wa || '').replace(/\D/g, '').replace(/^0/, '62'));
+
   const stats = useMemo(() => {
     const all = items || [];
     return {
@@ -366,6 +377,11 @@ function InterestRecap() {
                     </Pill>
                   )}
                   <DriveBadge drive={x.drive} />
+                  {isDup(x) && (
+                    <span title={L('Nomor WhatsApp ini dipakai di lebih dari satu kartu. Periksa apakah orangnya sama, lalu hapus yang dobel.', 'This WhatsApp number is used on more than one card. Check whether it is the same person, then delete the duplicate.')}>
+                      <Pill className="bg-rose-500/15 text-rose-700 dark:text-rose-300">{L('Cek ganda', 'Check duplicate')}</Pill>
+                    </span>
+                  )}
                 </div>
                 <div className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
                   {L('Lokal', 'Locality')} {x.local}

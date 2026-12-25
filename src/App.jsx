@@ -572,6 +572,8 @@ export default function App() {
 
   const [route, setRoute] = useState(parseHash);
   const [routeParams, setRouteParams] = useState(null);
+  // Dibuka dari QR Kartu Minat (#/ftti): peserta langsung ke formulir tanpa menu aplikasi
+  const [minatFocus, setMinatFocus] = useState(() => /^#\/?ftti\/?$/.test(window.location.hash || ''));
   const [hymnSel, setHymnSel] = useState({ id: 's603', fullscreen: false });
   const [beritaSel, setBeritaSel] = useState(1);
   const [drawer, setDrawer] = useState(false);
@@ -579,6 +581,10 @@ export default function App() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [emergencyOpen, setEmergencyOpen] = useState(false);
   const [bannerHidden, setBannerHidden] = useState('');
+
+  useEffect(() => {
+    if (minatFocus && route.tab !== 'ftti') setMinatFocus(false);
+  }, [minatFocus, route.tab]);
 
   useEffect(() => {
     const onHash = () => setRoute(parseHash());
@@ -701,6 +707,50 @@ export default function App() {
         {background}
         <LoginScreen store={store} event={shared.event} theme={theme} personal={personal} update={update} />
         {toastMsg && <Toast msg={toastMsg} />}
+      </ThemeContext.Provider>
+    );
+  }
+
+  // Tampilan fokus Kartu Minat: hanya formulir + e-card, tanpa sidebar, jadwal, atau pilihan bus
+  if (isPeserta && minatFocus && tab === 'ftti') {
+    return (
+      <ThemeContext.Provider value={themeValue}>
+        <AppContext.Provider value={ctx}>
+          {background}
+          <div className="min-h-[100dvh] text-slate-900 dark:text-slate-100">
+            <header className="sticky top-0 z-40 border-b border-white/60 bg-white/70 backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/60">
+              <div className="mx-auto flex w-full max-w-4xl items-center gap-2 px-3 py-2.5 sm:px-5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 text-white">
+                  <HeartHandshake className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <div className="truncate text-[15px] font-black">{L('Kartu Minat FTTI', 'FTTI Interest Card')}</div>
+                  <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {L('Masuk sebagai', 'Signed in as')} <b className="text-slate-700 dark:text-slate-200">{store.session.name}</b>
+                  </div>
+                </div>
+                <LangToggle />
+                <Btn size="sm" variant="ghost" icon={LogOut} onClick={() => store.logout()} data-testid="minat-switch" title={L('Bukan Anda? Keluar & ganti orang', 'Not you? Sign out & switch person')} aria-label={L('Bukan Anda? Keluar & ganti orang', 'Not you? Sign out & switch person')}>
+                  <span className="hidden sm:inline">{L('Bukan Anda?', 'Not you?')}</span>
+                </Btn>
+              </div>
+            </header>
+            <main className="mx-auto w-full max-w-4xl px-3 py-5 sm:px-5 sm:py-7">
+              <Suspense fallback={<Glass className="flex items-center justify-center gap-2 p-10 text-slate-500"><Loader2 className="h-5 w-5 animate-spin" /> {L('Memuat...', 'Loading...')}</Glass>}>
+                <MinatView />
+              </Suspense>
+              <div className="mt-8 border-t border-slate-200/70 pt-4 text-center dark:border-white/10">
+                <button type="button" onClick={() => go('home')} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-orange-600 hover:underline dark:text-slate-400">
+                  {L('Peserta SPPN? Buka aplikasi lengkap (jadwal, kidung, bus)', 'SPPN participant? Open the full app (schedule, hymns, bus)')} <ChevronRight className="h-4 w-4" />
+                </button>
+                <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  {L('Akun Anda = nama + nomor WhatsApp. Pindai QR ini lagi kapan saja, atau masuk dari HP lain dengan nama & nomor yang sama, untuk melihat dan memperbarui Kartu Minat Anda.', 'Your account = name + WhatsApp number. Scan this QR again anytime, or sign in from another phone with the same name & number, to view and update your Interest Card.')}
+                </p>
+              </div>
+            </main>
+          </div>
+          {toastMsg && <Toast msg={toastMsg} />}
+        </AppContext.Provider>
       </ThemeContext.Provider>
     );
   }

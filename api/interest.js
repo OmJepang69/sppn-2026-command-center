@@ -66,6 +66,12 @@ function owns(session, item) {
   return item.mk === memberKeyOf('peserta', session.n) && normWa(item.wa) === session.wa;
 }
 
+// Nomor WA pemilik kartu (nomor saat masuk; data lama: nomor di formulir) → jangkar kepemilikan:
+// satu nomor WA = satu kartu, kecuali orang lain yang memakai nomor sama mengonfirmasi dirinya berbeda.
+const ownerWa = (x) => x?.owa || normWa(x?.wa || '');
+const waTakenBy = (all, session) =>
+  Boolean(session.wa) && Object.values(all).some((x) => x && x.id && !owns(session, x) && ownerWa(x) === session.wa);
+
 // ---------------- Media (foto & tanda tangan) ----------------
 const MEDIA_RULES = {
   photo: { max: 450_000, types: ['image/jpeg', 'image/png', 'image/webp'] },
@@ -184,7 +190,7 @@ export default async function handler(req, res) {
         const mine = Object.values(all)
           .filter((x) => x && x.id && owns(session, x))
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
-        if (!mine) return send(res, 200, { item: null });
+        if (!mine) return send(res, 200, { item: null, waTaken: waTakenBy(all, session) });
         const media = (await fbGet(`${MEDIA_PATH}/${mine.id}`)) || {};
         const { mk, ...item } = mine;
         return send(res, 200, { item, media: { photo: media.photo || '', signature: media.signature || '' } });
@@ -310,6 +316,24 @@ export default async function handler(req, res) {
       existing = await fbGet(`${PATH}/${body.id}`);
       if (existing && !owns(session, existing)) return send(res, 403, { error: msg(req, 'Data ini milik peserta lain.', 'This data belongs to another participant.') });
     }
+    // Perangkat baru / data lokal hilang: satu orang (nama + WA) tetap satu kartu — perbarui yang lama
+    let merged = false;
+    if (!existing) {
+      const all = (await fbGet(PATH)) || {};
+      existing = Object.values(all).filter((x) => x && x.id && owns(session, x)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0] || null;
+      merged = Boolean(existing);
+      // Nomor WA sudah punya kartu atas nama lain → jangan diam-diam membuat kartu kedua
+      if (!existing && body.confirmOther !== true && waTakenBy(all, session)) {
+        return send(res, 409, {
+          code: 'wa_taken',
+          error: msg(
+            req,
+            'Nomor WhatsApp ini sudah terdaftar di Kartu Minat dengan nama lain. Bila itu Anda, keluar lalu masuk dengan nama persis seperti saat pertama mengisi agar kartu Anda bisa diperbarui.',
+            'This WhatsApp number is already registered on an Interest Card under another name. If that is you, sign out and sign in with exactly the same name you used the first time so your card can be updated.'
+          )
+        });
+      }
+    }
     const id = existing ? existing.id : newId();
     const now = Date.now();
     const regYear = existing?.regYear || new Date().getFullYear();
@@ -327,13 +351,14 @@ export default async function handler(req, res) {
       by: session.n,
       roleId: session.r,
       mk: session.mk,
+      owa: existing?.owa || session.wa || '',
       at: existing?.at || now,
       updatedAt: now,
       drive: existing?.drive || null
     };
     await fbPatch(PATH, { [id]: item });
     const { mk, ...publicItem } = item;
-    return send(res, 200, { ok: true, item: publicItem, drive: Boolean(driveCfg?.on && driveCfg?.url && driveCfg?.secret) });
+    return send(res, 200, { ok: true, item: publicItem, merged, drive: Boolean(driveCfg?.on && driveCfg?.url && driveCfg?.secret) });
   } catch (err) {
     return send(res, err.status || 500, { error: err.status ? errMsg(req, err) : msg(req, 'Server gagal memproses data minat.', 'The server could not process the interest data.') });
   }

@@ -757,7 +757,7 @@ export function useTeamStore({ notify }) {
             setSession(null);
             notifyRef.current?.(json.error || L('Sesi berakhir. Silakan login ulang.', 'Your session has ended. Please sign in again.'));
           }
-          return res.ok ? { ok: true, ...json } : { ok: false, error: json.error || L('Server menolak permintaan.', 'The server rejected the request.') };
+          return res.ok ? { ok: true, ...json } : { ok: false, code: json.code || '', error: json.error || L('Server menolak permintaan.', 'The server rejected the request.') };
         } catch {
           return { ok: false, error: L('Tidak dapat menghubungi server. Periksa koneksi internet.', 'Cannot reach the server. Check your internet connection.') };
         }
@@ -845,7 +845,7 @@ export function useTeamStore({ notify }) {
   const setBusCheck = useCallback((leg, id, value) => busApi('POST', { body: { action: 'check', leg, id, value: Boolean(value) } }), [busApi]);
   const resetBusChecks = useCallback((leg) => busApi('POST', { body: { action: 'reset', leg } }), [busApi]);
   const sendBusGroup = useCallback((group) => busApi('POST', { body: { action: 'group', group: group || '' } }), [busApi]);
-  const submitInterest = useCallback((data, id, form, media) => interestApi('POST', { id: id || undefined, data, media }, form), [interestApi]);
+  const submitInterest = useCallback((data, id, form, media, confirmOther = false) => interestApi('POST', { id: id || undefined, data, media, ...(confirmOther ? { confirmOther: true } : {}) }, form), [interestApi]);
   const submitMedia = useCallback((id, media) => interestApi('POST', { action: 'media', id, media }), [interestApi]);
   const fetchMyInterest = useCallback(() => interestApi('GET', null, null, '?mine=1'), [interestApi]);
   const fetchInterestMedia = useCallback((id) => interestApi('GET', null, null, `?media=${encodeURIComponent(id)}`), [interestApi]);

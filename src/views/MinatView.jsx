@@ -11,9 +11,21 @@ import { validateInterest, cardFieldsFor } from '../../shared/forms.js';
 import { EDUCATION_LABELS, prepareFormalPhoto, renderEcard, canvasToBlob, ecardFileName, formatBirthDate, genderLabel, trimSignature, prepareSignatureUpload, SIGN_STROKE } from '../lib/ecard.js';
 import { cx, readLocal, writeLocal, removeLocal } from '../lib/utils.js';
 import { L, tr, getLang } from '../lib/i18n.js';
+import { normWa } from '../../shared/permissions.js';
 
 const LS_PHOTO = 'sppn_v3_interest_photo';
 const LS_SIGN = 'sppn_v3_interest_sign';
+const LS_OWNER = 'sppn_v3_interest_owner';
+
+// Kartu, foto & tanda tangan di perangkat hanya milik orang yang sedang masuk:
+// bila HP dipakai bergantian, data orang sebelumnya tidak tampil/terkirim atas nama orang lain.
+function ownsLocal(personal, session) {
+  const o = readLocal(LS_OWNER, '');
+  if (o) return o === (session?.memberKey || '');
+  const it = personal.interest?.item;
+  if (it?.wa && session?.wa) return normWa(it.wa) === normWa(session.wa);
+  return true; // data lama (sebelum penanda pemilik ada): satu pengguna per perangkat
+}
 
 function Radio({ name, value, checked, onChange, children }) {
   return (
@@ -44,21 +56,25 @@ export default function MinatView() {
   const { personal, update, store, toast, isPeserta, go, shared } = useApp();
   const cfg = shared.interestForm;
   const lb = cfg.labels;
-  const saved = personal.interest || null;
+  const [mine, setMine] = useState(() => ownsLocal(personal, store.session));
+  const saved = mine ? personal.interest || null : null;
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth() + 1;
   // Angkatan JUN tahun ini sudah lewat setelah Juni → daftar tahun mulai tahun depan
   const firstYear = month > 6 ? year + 1 : year;
   const [editing, setEditing] = useState(!saved?.item);
-  const [photo, setPhoto] = useState(() => readLocal(LS_PHOTO, ''));
-  const [signature, setSignatureState] = useState(() => readLocal(LS_SIGN, ''));
+  const [photo, setPhoto] = useState(() => (mine ? readLocal(LS_PHOTO, '') : ''));
+  const [signature, setSignatureState] = useState(() => (mine ? readLocal(LS_SIGN, '') : ''));
   const setSignature = (v) => {
     setSignatureState(v);
     if (!v) removeLocal(LS_SIGN);
     else if (!writeLocal(LS_SIGN, v)) toast(L('Tanda tangan dipakai, tetapi memori perangkat penuh sehingga tidak tersimpan permanen.', 'Signature used, but device storage is full so it is not saved permanently.'));
   };
   const [busy, setBusy] = useState(false);
+  // Nomor WA sudah punya kartu atas nama lain (jangkar kepemilikan = nomor WA)
+  const [waTaken, setWaTaken] = useState(false);
+  const [confirmOther, setConfirmOther] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [err, setErr] = useState('');
   const fileRef = useRef(null);
@@ -67,7 +83,7 @@ export default function MinatView() {
     const it = saved?.item;
     return {
       efataId: it?.efataId || '',
-      name: it?.name || personal.profile.name || store.session?.name || '',
+      name: it?.name || store.session?.name || personal.profile.name || '',
       gender: it?.gender || '',
       birthDate: it?.birthDate || '',
       local: it?.local || '',
@@ -117,12 +133,25 @@ export default function MinatView() {
     if (res.drive) sendToDrive(res.item, ph, sg);
   };
 
+  // Ganti orang di perangkat yang sama: bersihkan sisa kartu orang sebelumnya, lalu tandai pemilik baru
+  useEffect(() => {
+    if (!mine) {
+      removeLocal(LS_PHOTO);
+      removeLocal(LS_SIGN);
+      update('interest', null);
+      setMine(true);
+    }
+    if (store.session?.memberKey) writeLocal(LS_OWNER, store.session.memberKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Perangkat baru / setelah masuk ulang: pulihkan data, foto & tanda tangan milik sendiri
   const restored = useRef(false);
   useEffect(() => {
     if (restored.current || saved?.item || !store.session) return;
     restored.current = true;
     store.fetchMyInterest().then((res) => {
+      if (res?.ok && !res.item && res.waTaken) setWaTaken(true);
       if (!res?.ok || !res.item) return;
       update('interest', { id: res.item.id, item: res.item });
       if (res.media?.photo && !readLocal(LS_PHOTO, '')) {
@@ -192,15 +221,25 @@ export default function MinatView() {
       return setErr(ex.field === 'consent' ? L('Centang persetujuan pengiriman data terlebih dahulu.', 'Please tick the data consent box first.') : L(ex.message, ex.en));
     }
     setBusy(true);
-    const res = await store.submitInterest(payload, saved?.id, cfg, { photo: photo || null, signature: signature || null });
+    const res = await store.submitInterest(payload, saved?.id, cfg, { photo: photo || null, signature: signature || null }, confirmOther);
     setBusy(false);
+    if (res?.code === 'wa_taken') {
+      setWaTaken(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     if (!res?.ok) return setErr(res?.error || L('Gagal mengirim data. Coba lagi.', 'Failed to send data. Please try again.'));
     update('interest', { id: res.item.id, item: res.item });
     if (res.drive) sendToDrive(res.item, photo, signature);
     if (!personal.profile.name) update('profile.name', res.item.name);
     setForm((f) => ({ ...f, consent: false }));
     setEditing(false);
-    toast(saved?.id ? L('Data minat diperbarui.', 'Interest data updated.') : L('Terima kasih! Data minat terkirim. E-card siap diunduh.', 'Thank you! Your interest data was sent. Your e-card is ready to download.'));
+    toast(
+      res.merged
+        ? L('Kartu Minat Anda sudah pernah dikirim — data lama diperbarui, tidak dibuat kartu baru.', 'Your Interest Card was already sent — the existing data was updated, no new card was created.')
+        : saved?.id
+          ? L('Data minat diperbarui.', 'Interest data updated.')
+          : L('Terima kasih! Data minat terkirim. E-card siap diunduh.', 'Thank you! Your interest data was sent. Your e-card is ready to download.')
+    );
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -228,6 +267,28 @@ export default function MinatView() {
       </div>
 
       <StepsBar cfg={cfg} done={Boolean(saved?.item)} />
+
+      {waTaken && !confirmOther && !saved?.item && (
+        <div role="alert" data-testid="wa-taken" className="rounded-2xl border border-amber-400/50 bg-amber-500/10 p-4 text-[15px] leading-relaxed text-amber-900 dark:text-amber-100">
+          <div className="flex items-start gap-2 font-extrabold">
+            <Info className="mt-0.5 h-5 w-5 shrink-0" /> {L('Nomor WhatsApp ini sudah punya Kartu Minat dengan nama lain', 'This WhatsApp number already has an Interest Card under another name')}
+          </div>
+          <p className="mt-1">
+            {L(
+              'Bila itu kartu Anda, keluar lalu masuk dengan nama persis seperti saat pertama mengisi — kartu Anda akan muncul dan bisa diperbarui. Bila Anda orang lain yang memakai nomor yang sama (mis. kakak-adik), lanjutkan mengisi.',
+              'If that card is yours, sign out and sign in with exactly the same name you used the first time — your card will appear and can be updated. If you are a different person using the same number (e.g. siblings), continue filling in.'
+            )}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Btn size="sm" variant="warning" onClick={() => store.logout()}>
+              {L('Itu kartu saya — masuk ulang', 'That is my card — sign in again')}
+            </Btn>
+            <Btn size="sm" variant="ghost" onClick={() => { setConfirmOther(true); setErr(''); }}>
+              {L('Saya orang berbeda — lanjut isi', 'I am a different person — continue')}
+            </Btn>
+          </div>
+        </div>
+      )}
 
       {saved?.item && !editing ? (
         <>

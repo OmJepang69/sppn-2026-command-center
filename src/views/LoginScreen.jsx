@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, ArrowRight, Users, LifeBuoy } from 'lucide-react';
+import { Sparkles, Lock, UserCheck, Wifi, HardDrive, Loader2, AlertTriangle, ArrowRight, Users, LifeBuoy, HeartHandshake, ChevronRight } from 'lucide-react';
 import { ROLE_ICONS } from '../components/icons.js';
 import { Glass, GradIcon, Btn, TextInput, Field, Pill } from '../components/ui.jsx';
 import { TEAM_ROLES } from '../data/defaults.js';
@@ -12,11 +12,12 @@ import LangToggle from '../components/LangToggle.jsx';
 export const LS_ENTRY = 'sppn_v3_entry';
 const TEAM_ONLY = TEAM_ROLES.filter((r) => r.id !== 'peserta');
 
-// Panel awal: #/tim → tim; #/peserta, #/p, #/ftti → peserta; selain itu ikuti pilihan terakhir
-// di perangkat ini (bawaan: peserta, agar peserta umum tidak melihat daftar tim/panitia).
+// Panel awal: #/tim → tim; #/ftti (QR Kartu Minat) → masuk singkat Kartu Minat; #/peserta, #/p → peserta;
+// selain itu ikuti pilihan terakhir di perangkat ini (bawaan: peserta, agar peserta umum tidak melihat daftar tim/panitia).
 function initialPanel() {
   const h = window.location.hash || '';
   if (/^#\/?tim\b/.test(h)) return 'team';
+  if (/^#\/?ftti\/?$/.test(h)) return 'minat';
   if (/^#\/?(peserta|p|ftti)\b/.test(h)) return 'peserta';
   return readLocal(LS_ENTRY, 'peserta') === 'team' ? 'team' : 'peserta';
 }
@@ -24,6 +25,8 @@ function initialPanel() {
 export default function LoginScreen(props) {
   const [panel, setPanel] = useState(initialPanel);
   const switchTo = (p) => {
+    // keluar dari alur QR Kartu Minat → setelah masuk tampil beranda aplikasi, bukan formulir
+    if (/^#\/?ftti/.test(window.location.hash || '')) window.location.hash = '#/home';
     setPanel(p);
     writeLocal(LS_ENTRY, p);
     window.scrollTo({ top: 0 });
@@ -33,7 +36,13 @@ export default function LoginScreen(props) {
       <div className="fixed right-3 top-3 z-50 sm:right-5 sm:top-5">
         <LangToggle />
       </div>
-      {panel === 'team' ? <TeamLogin {...props} onPeserta={() => switchTo('peserta')} /> : <PesertaLogin {...props} onTeam={() => switchTo('team')} />}
+      {panel === 'team' ? (
+        <TeamLogin {...props} onPeserta={() => switchTo('peserta')} />
+      ) : panel === 'minat' ? (
+        <MinatEntry {...props} onFull={() => switchTo('peserta')} />
+      ) : (
+        <PesertaLogin {...props} onTeam={() => switchTo('team')} />
+      )}
     </>
   );
 }
@@ -55,6 +64,91 @@ function ModePill({ store }) {
         </>
       )}
     </Pill>
+  );
+}
+
+// ---------------- Masuk singkat dari QR Kartu Minat: hanya nama + WA, tanpa pilihan bus ----------------
+// Identitas sama dengan login peserta biasa (nama + WA) → satu orang tetap satu data & satu kartu,
+// dan bila nanti masuk ke aplikasi lengkap dengan nama & nomor yang sama, datanya tersambung.
+function MinatEntry({ store, event, personal, update, onFull }) {
+  const [name, setName] = useState(personal?.profile?.name || '');
+  const [wa, setWa] = useState(personal?.profile?.wa ? `0${String(personal.profile.wa).slice(2)}` : '');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const mode = store.roleModes.peserta || (store.mode === 'detecting' ? 'pin' : 'locked');
+  const needsPin = mode === 'pin';
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (name.trim().length < 2) return setError(L('Tulis nama lengkap Anda (minimal 2 huruf).', 'Write your full name (at least 2 letters).'));
+    if (!isValidWa(normWa(wa))) return setError(L('Tulis nomor WhatsApp yang aktif (contoh 0812 3456 7890).', 'Enter an active WhatsApp number (e.g. 0812 3456 7890).'));
+    setBusy(true);
+    const res = await store.login({ roleId: 'peserta', name, pin, wa });
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    setPin('');
+    writeLocal(LS_ENTRY, 'peserta');
+    const other = personal?.profile?.wa && personal.profile.wa !== normWa(wa);
+    // HP dipakai bergantian: nama sapaan & pilihan bus orang sebelumnya tidak dibawa
+    if (other) update?.('busGroup', '');
+    if (other || !personal?.profile?.name) update?.('profile.name', name.trim().slice(0, 60));
+    update?.('profile.wa', normWa(wa));
+  };
+
+  return (
+    <div className="relative flex min-h-[100dvh] items-center justify-center p-3 pt-16 sm:p-6 sm:pt-20">
+      <Glass className="w-full max-w-lg overflow-hidden">
+        <div className="bg-gradient-to-br from-[#13235B] via-[#1d3380] to-[#E8692E] p-6 text-white sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Pill className="bg-white/20 text-white">
+              <HeartHandshake className="h-3.5 w-3.5" /> {L('KARTU MINAT FTTI', 'FTTI INTEREST CARD')}
+            </Pill>
+            <ModePill store={store} />
+          </div>
+          <h1 className="mt-4 text-3xl font-black leading-tight tracking-tight sm:text-4xl">{L('Kartu Minat Persembahan Diri', 'Consecration Interest Card')}</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-white/90">
+            {L('Isi nama & nomor WhatsApp, lalu Anda langsung masuk ke formulir Kartu Minat dan e-card.', 'Enter your name & WhatsApp number, then go straight to the Interest Card form and e-card.')}
+          </p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-5 p-5 sm:p-7" data-testid="minat-entry">
+          <Field label={L('Nama Lengkap', 'Full Name')}>
+            <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => { setName(e.target.value); setError(''); }} placeholder={L('mis. Yohanes Wijaya', 'e.g. Yohanes Wijaya')} minLength={2} />
+          </Field>
+          <Field label={L('Nomor WhatsApp', 'WhatsApp Number')}>
+            <TextInput type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={wa} onChange={(e) => { setWa(e.target.value); setError(''); }} placeholder="0812 3456 7890" />
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              {L('Nama + nomor ini adalah akun Kartu Minat Anda: satu nomor WA, satu kartu. Masuk lagi kapan saja (juga dari HP lain) dengan nama & nomor yang sama untuk melihat dan memperbarui data Anda. Tulis nama tanpa sapaan (Sdra/Sdri) dan dengan cara yang sama setiap kali. Nomor tidak ditampilkan ke peserta lain.', 'This name + number is your Interest Card account: one WhatsApp number, one card. Sign in again anytime (also from another phone) with the same name & number to view and update your data. Write your name without a title (Sdra/Sdri) and the same way every time. Your number is never shown to other participants.')}
+            </p>
+          </Field>
+          {needsPin && (
+            <Field label={L('Kode Masuk Peserta', 'Participant Access Code')}>
+              <TextInput type="password" autoComplete="current-password" value={pin} onChange={(e) => { setPin(e.target.value); setError(''); }} placeholder={L('Kode dari panitia', 'Code from the committee')} />
+            </Field>
+          )}
+          {error && (
+            <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-400/50 bg-rose-500/10 px-4 py-3 text-[15px] font-bold text-rose-700 dark:text-rose-300">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" /> {error}
+            </div>
+          )}
+          {mode === 'locked' && store.mode !== 'detecting' && (
+            <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+              {L('Akses peserta belum dibuka panitia. Coba beberapa saat lagi.', 'The committee has not opened participant access yet. Please try again later.')}
+            </div>
+          )}
+          <Btn type="submit" size="lg" variant="warning" className="w-full" icon={busy ? Loader2 : ArrowRight} disabled={busy || store.mode === 'detecting' || mode === 'locked'}>
+            {busy ? L('Memeriksa...', 'Checking...') : L('Mulai Isi Kartu Minat', 'Start the Interest Card')}
+          </Btn>
+        </form>
+        <div className="border-t border-slate-200/70 px-5 py-3 text-center dark:border-white/10">
+          <button type="button" onClick={onFull} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 underline-offset-4 hover:text-indigo-600 hover:underline dark:text-slate-400">
+            {L('Peserta SPPN? Masuk ke aplikasi lengkap', 'SPPN participant? Sign in to the full app')} <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </Glass>
+    </div>
   );
 }
 
@@ -83,8 +177,8 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
     setPin('');
     writeLocal(LS_ENTRY, 'peserta');
     update?.('busGroup', bus);
+    if (!personal?.profile?.name || personal?.profile?.wa !== normWa(wa)) update?.('profile.name', name.trim().slice(0, 60));
     update?.('profile.wa', normWa(wa));
-    if (!personal?.profile?.name) update?.('profile.name', name.trim().slice(0, 60));
   };
 
   return (
@@ -121,7 +215,7 @@ function PesertaLogin({ store, event, theme, personal, update, onTeam }) {
             </div>
           )}
           <Field label={L('1. Nama Lengkap', '1. Full Name')}>
-            <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder={L('mis. Sdra. Yohanes Wijaya', 'e.g. Sdra. Yohanes Wijaya')} minLength={2} />
+            <TextInput value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} placeholder={L('mis. Yohanes Wijaya', 'e.g. Yohanes Wijaya')} minLength={2} />
           </Field>
           <Field label={L('2. Nomor WhatsApp', '2. WhatsApp Number')}>
             <TextInput type="tel" inputMode="tel" autoComplete="tel" maxLength={20} value={wa} onChange={(e) => { setWa(e.target.value); setError(''); }} placeholder="0812 3456 7890" />
